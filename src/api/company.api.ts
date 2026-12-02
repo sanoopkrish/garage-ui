@@ -143,6 +143,12 @@ export interface PortalSettings {
   statusWording: Record<string, string>
   sessionDays: number
   messageWindowDays: number
+  /** Sprint 30 */
+  quoteSignature: boolean
+  quoteEmailPdf: 'auto' | 'always' | 'never'
+  showBankDetails: boolean
+  /** Sprint 31 */
+  booking: { leadDays: number; horizonDays: number; showAvailability: boolean; services: string[]; onSiteAllowed: boolean; note: string }
 }
 
 export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
@@ -160,6 +166,10 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
   },
   sessionDays: 30,
   messageWindowDays: 30,
+  quoteSignature: true,
+  quoteEmailPdf: 'auto',
+  showBankDetails: true,
+  booking: { leadDays: 2, horizonDays: 28, showAvailability: true, services: ['ADAS calibration', 'Diagnostics', 'Coding / programming', 'Pre-scan', 'Post-scan', 'Repair', 'Other'], onSiteAllowed: true, note: '' },
 }
 
 export interface CompanySettings {
@@ -191,7 +201,7 @@ export interface CompanySettings {
   /** Sprint 27 — planner hours for a job with no approved quoted labour (default 4) */
   defaultJobHours?: number
   /** Sprint 29 — customer portal switches, wording and sharing defaults (partial on save, resolved on read) */
-  portal?: Partial<PortalSettings> & { features?: Partial<PortalFeatureFlags> }
+  portal?: Partial<PortalSettings> & { features?: Partial<PortalFeatureFlags>; booking?: Partial<PortalSettings['booking']> }
   passwordMinLength?: number
   passwordRequireMixed?: boolean
   idleTimeoutMinutes?: number

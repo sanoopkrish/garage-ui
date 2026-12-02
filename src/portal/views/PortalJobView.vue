@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { Check, MapPin, FileText, Image as ImageIcon, Send, Loader2, Phone, X, Info } from 'lucide-vue-next'
+import { Check, MapPin, FileText, Image as ImageIcon, Send, Loader2, Phone, X, Info, FileSignature, Receipt, ChevronRight } from 'lucide-vue-next'
 import PortalLayout from '../PortalLayout.vue'
 import { usePortalStore } from '../portal.store'
-import { portalApi, type PortalFile, type PortalJob, type PortalMessage } from '../portal.api'
+import { portalApi, type PortalFile, type PortalJob, type PortalMessage, type PortalQuoteSummary, type PortalInvoiceSummary } from '../portal.api'
 import { portalErrorMessage } from '../portal.client'
 
 /**
@@ -27,6 +27,10 @@ const thumbs = ref<Record<string, string>>({})
 const lightbox = ref<{ url: string; name: string } | null>(null)
 const showHow = ref(false)
 const thread = ref<HTMLElement | null>(null)
+// Sprint 30 — the job's quotes and invoices
+const quotes = ref<PortalQuoteSummary[]>([])
+const invoices = ref<PortalInvoiceSummary[]>([])
+const gbp = (v: number) => `£${Number(v).toFixed(2)}`
 
 const title = computed(() => job.value?.vehicle?.registration ?? job.value?.jobNumber ?? 'Job')
 
@@ -90,6 +94,8 @@ onMounted(async () => {
   try {
     job.value = await portalApi.job(jobId)
     loadThumbs(job.value.photos)
+    if (portal.features.quotes) portalApi.quotes('all').then((r) => { quotes.value = r.items.filter((q) => q.job.id === jobId) }).catch(() => undefined)
+    if (portal.features.invoices) portalApi.invoices('all').then((r) => { invoices.value = r.items.filter((i) => i.job?.id === jobId) }).catch(() => undefined)
     await loadMessages()
   } catch (e: any) {
     error.value = e?.response?.status === 404 ? 'We could not find that job on your account.' : portalErrorMessage(e, 'Could not load this job right now.')
@@ -142,6 +148,30 @@ onMounted(async () => {
             <span v-if="v.status === 'done'" class="text-emerald-600"> · done</span><span v-else-if="v.status === 'missed'" class="text-amber-600"> · rescheduled</span>
           </p>
         </div>
+      </section>
+
+      <!-- Sprint 30 — quote / invoice -->
+      <section v-for="q in quotes" :key="q.id" :class="['card', q.canRespond ? 'border-brand-200 bg-brand-50/40 dark:bg-brand-900/10' : '']">
+        <router-link :to="{ name: 'portal-quote', params: { id: q.id } }" class="flex items-center gap-3">
+          <FileSignature class="w-5 h-5 text-brand-500 flex-shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Quote {{ q.quoteNumber }} · {{ gbp(q.status === 'partially_approved' ? q.approvedGross : q.grossTotal) }}</p>
+            <p class="text-xs text-slate-500">{{ q.canRespond ? 'Waiting for your approval' : q.status === 'approved' ? 'Approved' : q.status === 'partially_approved' ? 'Partly approved' : q.status === 'rejected' ? 'Declined' : q.status === 'expired' ? 'Expired' : 'Sent' }}<template v-if="q.respondedOnline && q.respondedAt"> online · {{ new Date(q.respondedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }}</template></p>
+          </div>
+          <span v-if="q.canRespond" class="text-xs font-medium text-brand-600 whitespace-nowrap">Review and approve</span>
+          <ChevronRight class="w-4 h-4 text-slate-300" />
+        </router-link>
+      </section>
+      <section v-for="i in invoices" :key="i.id" class="card">
+        <router-link :to="{ name: 'portal-invoice', params: { id: i.id } }" class="flex items-center gap-3">
+          <Receipt :class="['w-5 h-5 flex-shrink-0', i.balance > 0.005 ? 'text-amber-500' : 'text-emerald-600']" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Invoice {{ i.invoiceNumber }} · {{ gbp(i.grossTotal) }}</p>
+            <p class="text-xs text-slate-500">{{ i.balance > 0.005 ? `${gbp(i.balance)} to pay` : 'Paid' }}<template v-if="i.paymentClaimedAt"> · you said paid</template></p>
+          </div>
+          <span v-if="i.balance > 0.005" class="text-xs font-medium text-brand-600 whitespace-nowrap">View and pay</span>
+          <ChevronRight class="w-4 h-4 text-slate-300" />
+        </router-link>
       </section>
 
       <!-- Photos & documents -->

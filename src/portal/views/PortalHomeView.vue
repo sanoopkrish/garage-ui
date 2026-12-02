@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Car, ChevronRight, MapPin, MessageSquare, Phone, Loader2 } from 'lucide-vue-next'
+import { Car, ChevronRight, MapPin, MessageSquare, Phone, Loader2, FileSignature, Receipt, FolderOpen, CalendarPlus, CalendarCheck } from 'lucide-vue-next'
 import PortalLayout from '../PortalLayout.vue'
 import { usePortalStore } from '../portal.store'
-import { portalApi, type PortalJobSummary, type PortalVehicle } from '../portal.api'
+import { portalApi, type PortalJobSummary, type PortalVehicle, type PortalQuoteSummary, type PortalBooking } from '../portal.api'
 
 /** Sprint 29 — portal home: open jobs as cards, closed jobs folded away, your vehicles. */
 const portal = usePortalStore()
@@ -13,6 +13,13 @@ const closed = ref<PortalJobSummary[]>([])
 const vehicles = ref<PortalVehicle[]>([])
 const showClosed = ref(false)
 const error = ref('')
+// Sprint 30 — things waiting on the customer
+const quotesToApprove = ref<PortalQuoteSummary[]>([])
+const outstanding = ref<{ count: number; total: number }>({ count: 0, total: 0 })
+// Sprint 31 — open booking requests
+const bookings = ref<PortalBooking[]>([])
+const bookingLabel = (b: PortalBooking) => b.status === 'new' ? 'Waiting for the workshop' : b.status === 'offered' ? 'Other dates offered — choose one' : b.status === 'converted' ? 'Booked' : b.status === 'declined' ? 'Declined' : 'Cancelled'
+const gbp = (v: number) => `£${Number(v).toFixed(2)}`
 
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -31,6 +38,10 @@ onMounted(async () => {
     open.value = all.filter((j) => !j.closed)
     closed.value = all.filter((j) => j.closed)
     vehicles.value = v
+    // Sprint 30 — quotes and invoices only when the garage has switched them on
+    if (portal.features.quotes) portalApi.quotes('open').then((r) => { quotesToApprove.value = r.items.filter((q) => q.canRespond) }).catch(() => undefined)
+    if (portal.features.booking) portalApi.bookings().then((r) => { bookings.value = r.filter((b) => b.open || (b.status === 'converted' && Date.now() - new Date(b.decidedAt ?? b.createdAt).getTime() < 7 * 86400000)) }).catch(() => undefined)
+    if (portal.features.invoices) portalApi.invoices('outstanding').then((r) => { outstanding.value = { count: r.outstandingCount, total: r.outstandingTotal } }).catch(() => undefined)
   } catch {
     error.value = 'Could not load your jobs right now. Please try again shortly.'
   } finally {
@@ -55,6 +66,53 @@ onMounted(async () => {
 
       <div v-else class="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8 space-y-6 lg:space-y-0">
        <div class="space-y-6 min-w-0">
+        <!-- Sprint 31 — book a job + open requests -->
+        <section v-if="portal.features.booking" class="space-y-2">
+          <router-link :to="{ name: 'portal-book' }" class="flex items-center gap-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-brand-contrast px-4 py-3 font-semibold shadow-sm">
+            <CalendarPlus class="w-5 h-5" /> Book a job
+            <ChevronRight class="w-5 h-5 ml-auto opacity-70" />
+          </router-link>
+          <router-link v-for="b in bookings" :key="b.id" :to="{ name: 'portal-booking', params: { id: b.id } }" :class="['card block !py-3 hover:border-brand-300 transition-colors', b.status === 'offered' ? 'border-brand-200 bg-brand-50/40 dark:bg-brand-900/10' : '']">
+            <div class="flex items-center gap-3">
+              <CalendarCheck class="w-5 h-5 text-brand-500 flex-shrink-0" />
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ b.service }} · {{ b.vehicle?.registration }}</p>
+                <p class="text-xs text-slate-500">{{ b.bookingNumber }} · {{ bookingLabel(b) }}</p>
+              </div>
+              <ChevronRight class="w-4 h-4 text-slate-300" />
+            </div>
+          </router-link>
+        </section>
+
+        <!-- Sprint 30 — waiting on you -->
+        <section v-if="quotesToApprove.length" class="space-y-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">To approve</h2>
+          <router-link v-for="q in quotesToApprove" :key="q.id" :to="{ name: 'portal-quote', params: { id: q.id } }" class="card block border-brand-200 bg-brand-50/40 dark:bg-brand-900/10 hover:border-brand-400 transition-colors !py-3">
+            <div class="flex items-center gap-3">
+              <FileSignature class="w-5 h-5 text-brand-500 flex-shrink-0" />
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">Quote {{ q.quoteNumber }} · {{ gbp(q.grossTotal) }}</p>
+                <p class="text-xs text-slate-500 truncate">{{ q.job.vehicle?.registration }} · {{ q.job.description }}</p>
+              </div>
+              <span class="text-xs font-medium text-brand-600 whitespace-nowrap">Review</span>
+              <ChevronRight class="w-4 h-4 text-slate-300" />
+            </div>
+          </router-link>
+        </section>
+        <section v-if="outstanding.count">
+          <router-link :to="{ name: 'portal-invoices' }" class="card block hover:border-brand-300 transition-colors !py-3">
+            <div class="flex items-center gap-3">
+              <Receipt class="w-5 h-5 text-amber-500 flex-shrink-0" />
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">{{ gbp(outstanding.total) }} to pay</p>
+                <p class="text-xs text-slate-500">{{ outstanding.count }} invoice{{ outstanding.count === 1 ? '' : 's' }} outstanding</p>
+              </div>
+              <span class="text-xs font-medium text-brand-600 whitespace-nowrap">View</span>
+              <ChevronRight class="w-4 h-4 text-slate-300" />
+            </div>
+          </router-link>
+        </section>
+
         <section>
           <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Current jobs</h2>
           <div v-if="!open.length" class="card text-center">
@@ -116,6 +174,14 @@ onMounted(async () => {
               </div>
             </li>
           </ul>
+        </section>
+
+        <section v-if="portal.features.invoices || portal.features.documents">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Your documents</h2>
+          <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+            <router-link v-if="portal.features.invoices" :to="{ name: 'portal-invoices' }" class="card !py-3 flex items-center gap-3 hover:border-brand-300"><Receipt class="w-5 h-5 text-slate-400" /><span class="text-sm text-slate-700 dark:text-slate-200">Invoices</span></router-link>
+            <router-link :to="{ name: 'portal-documents' }" class="card !py-3 flex items-center gap-3 hover:border-brand-300"><FolderOpen class="w-5 h-5 text-slate-400" /><span class="text-sm text-slate-700 dark:text-slate-200">All documents</span></router-link>
+          </div>
         </section>
 
         <p class="text-xs text-slate-400 text-center lg:text-left pt-2">

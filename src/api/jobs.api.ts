@@ -7,6 +7,8 @@ export interface JobCheckin {
   fuelLevel: FuelLevel
   mileage: number
   bodyworkNotes?: string
+  /** Sprint 31 — body map marks */
+  damageMarks?: { zone: string; type: string; note?: string | null }[]
   sundryNotes?: string
   keyTagNumber?: string
   lockBoxLocation?: string
@@ -101,6 +103,8 @@ export interface Job {
   quotedLabourHours?: number
   loggedHours?: number
   createdAt: string
+  /** Sprint 31 — the online booking this job came from */
+  bookingRequestId?: string | null
 }
 
 export interface CreateJobDto {
@@ -131,6 +135,8 @@ export interface CreateJobCheckinDto {
   fuelLevel: FuelLevel
   mileage: number
   bodyworkNotes?: string
+  /** Sprint 31 — body map marks */
+  damageMarks?: { zone: string; type: string; note?: string | null }[]
   sundryNotes?: string
   keyTagNumber?: string
   lockBoxLocation?: string

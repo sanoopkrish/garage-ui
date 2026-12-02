@@ -1,5 +1,5 @@
 // Auto-generated barrel export
-// Generated at: 2026-11-24T14:37:23.395Z
+// Generated at: 2026-12-02T14:48:57.595Z
 // DO NOT EDIT MANUALLY
 
 // ==================== ENUMS ====================
@@ -20,6 +20,7 @@ export * from './enums/gender';
 export * from './enums/dashboard';
 export * from './enums/customer';
 export * from './enums/credit-note';
+export * from './enums/booking';
 export * from './enums/audit';
 export * from './enums/attachment';
 export * from './enums/asset';

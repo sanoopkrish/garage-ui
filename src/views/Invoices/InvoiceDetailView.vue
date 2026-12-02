@@ -14,7 +14,7 @@ import type { CreditNote } from '@/api/credit-notes.api'
 import { creditNoteReasonLabels, creditNoteStatusLabels } from '@/utils/creditNoteStatus'
 import { CreditNoteStatus } from '@/types/generated/enums/credit-note'
 import InvoiceEditModal from '@/components/Invoices/InvoiceEditModal.vue'
-import { getInvoice, issueInvoice, recordInvoicePayment, voidInvoice, downloadInvoicePdf } from '@/api/invoices.api'
+import { dismissPaymentClaim, getInvoice, issueInvoice, recordInvoicePayment, voidInvoice, downloadInvoicePdf } from '@/api/invoices.api'
 import type { Invoice } from '@/api/invoices.api'
 import { InvoiceStatus, PaymentMethod } from '@/types/generated/enums/invoice'
 import { invoiceStatusLabels, paymentStatusLabels, paymentStatusVariant, paymentMethodLabels, gbp } from '@/utils/invoiceStatus'
@@ -109,6 +109,23 @@ const payForm = reactive({ method: PaymentMethod.CARD as PaymentMethod, amount: 
 const paySubmitting = ref(false)
 const methodOptions = Object.values(PaymentMethod).map((m) => ({ value: m, label: paymentMethodLabels[m] }))
 
+// Sprint 30 — portal "I have paid this" claim that turned out to be wrong
+const dismissing = ref(false)
+async function onDismissClaim() {
+  if (!invoice.value) return
+  const ok = await showConfirmDialog('Clear the "Customer says paid" flag on this invoice? The customer can raise it again.', false, 'Not received')
+  if (!ok.isConfirmed) return
+  dismissing.value = true
+  try {
+    invoice.value = await dismissPaymentClaim(invoice.value.id)
+    ToastService.success('Claim cleared')
+  } catch (e: any) {
+    ToastService.error(e.response?.data?.message ?? 'Could not clear the claim')
+  } finally {
+    dismissing.value = false
+  }
+}
+
 function openPay() {
   payForm.method = PaymentMethod.CARD
   payForm.amount = String(invoice.value?.balance ?? '')
@@ -147,6 +164,7 @@ onMounted(load)
         <UiButton v-if="invoice.status === InvoiceStatus.DRAFT && canUpdate" variant="secondary" @click="showEdit = true"><Pencil class="w-4 h-4" /> Edit</UiButton>
         <UiButton v-if="invoice.status === InvoiceStatus.DRAFT && canSend" @click="handleIssue"><Send class="w-4 h-4" /> Issue</UiButton>
         <UiButton v-if="invoice.status === InvoiceStatus.ISSUED && invoice.balance > 0 && canMarkPaid" @click="openPay"><Banknote class="w-4 h-4" /> Record Payment</UiButton>
+        <UiButton v-if="invoice.paymentClaim && canMarkPaid" variant="secondary" :disabled="dismissing" title="The customer said this was paid but nothing has arrived" @click="onDismissClaim"><Ban class="w-4 h-4" /> Not received</UiButton>
         <UiButton
           v-if="canSend && invoice.status !== InvoiceStatus.DRAFT && invoice.status !== InvoiceStatus.VOID && invoice.accountingSyncStatus !== 'synced'"
           variant="secondary"
@@ -168,6 +186,7 @@ onMounted(load)
           <h1 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ invoice.invoiceNumber }}</h1>
           <UiBadge variant="info" dot>{{ invoiceStatusLabels[invoice.status] }}</UiBadge>
           <UiBadge v-if="invoice.status === InvoiceStatus.ISSUED" :variant="(paymentStatusVariant[invoice.paymentStatus] as any)" dot>{{ paymentStatusLabels[invoice.paymentStatus] }}</UiBadge>
+          <UiBadge v-if="invoice.paymentClaim" variant="progress" dot :title="`Customer says paid ${new Date(invoice.paymentClaim.claimedAt).toLocaleString('en-GB')}${invoice.paymentClaim.note ? ' — ' + invoice.paymentClaim.note : ''}`">Customer says paid</UiBadge>
           <a
             v-if="invoice.accountingSyncStatus === 'synced' && invoice.accountingExternalId"
             :href="`https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=${invoice.accountingExternalId}`"

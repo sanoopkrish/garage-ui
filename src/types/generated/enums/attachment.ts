@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/attachment.enum.ts
-// Generated at: 2026-11-24T14:37:23.393Z
+// Generated at: 2026-12-02T14:48:57.594Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum AttachmentEntityType {
@@ -14,6 +14,7 @@ export enum AttachmentEntityType {
   GOODS_RECEIPT = 'goods_receipt',
   SUPPLIER_INVOICE = 'supplier_invoice',
   ASSET = 'asset',
+  BOOKING = 'booking',
 }
 
 export const AttachmentEntityTypeLabels: Record<AttachmentEntityType, string> = {
@@ -27,6 +28,7 @@ export const AttachmentEntityTypeLabels: Record<AttachmentEntityType, string> = 
   [AttachmentEntityType.GOODS_RECEIPT]: 'goods_receipt',
   [AttachmentEntityType.SUPPLIER_INVOICE]: 'supplier_invoice',
   [AttachmentEntityType.ASSET]: 'asset',
+  [AttachmentEntityType.BOOKING]: 'booking',
 };
 
 export const AttachmentEntityTypeValues = Object.values(AttachmentEntityType);
@@ -43,6 +45,7 @@ export enum AttachmentCategory {
   DOCUMENT = 'document',
   ASSET_PHOTO = 'asset_photo',
   ASSET_DOCUMENT = 'asset_document',
+  SIGNATURE = 'signature',
   OTHER = 'other',
 }
 
@@ -58,6 +61,7 @@ export const AttachmentCategoryLabels: Record<AttachmentCategory, string> = {
   [AttachmentCategory.DOCUMENT]: 'document',
   [AttachmentCategory.ASSET_PHOTO]: 'asset_photo',
   [AttachmentCategory.ASSET_DOCUMENT]: 'asset_document',
+  [AttachmentCategory.SIGNATURE]: 'signature',
   [AttachmentCategory.OTHER]: 'other',
 };
 

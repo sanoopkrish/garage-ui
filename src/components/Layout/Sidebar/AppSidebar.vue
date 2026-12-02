@@ -40,6 +40,7 @@ const nav: NavItem[] = [
   { label: 'Jobs',         to: '/jobs',         icon: Wrench,          section: 'Workshop', permissionKey: 'menus.workshop.jobs.read' },
   { label: 'Schedule',     to: '/schedule',     icon: CalendarDays,    section: 'Workshop', permissionKey: 'menus.workshop.schedule.read' },
   { label: 'Assignments',  to: '/workshop/assignments', icon: CalendarRange, section: 'Workshop', permissionKey: 'menus.workshop.assignments.read' },
+  { label: 'Bookings',     to: '/workshop/bookings', icon: CalendarCheck, section: 'Workshop', permissionKey: 'menus.workshop.bookings.read' }, // Sprint 31
   // parts ordered for jobs (the screen formerly called Inventory); shelf stock is Purchasing → Stock
   { label: 'Job Parts',    to: '/inventory',    icon: Package,         section: 'Workshop', permissionKey: 'menus.stock.inventory.read' },
   { label: 'Customers',    to: '/customers',    icon: Users,           section: 'CRM',      permissionKey: 'menus.crm.customers.read' },

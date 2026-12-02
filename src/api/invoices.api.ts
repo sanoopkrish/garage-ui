@@ -64,6 +64,9 @@ export interface Invoice {
   balance: number
   tradeCreditEnabled: boolean
   tradeCreditAmount: number | null
+  /** Sprint 30 — customer portal: viewed, and an open "I have paid this" claim (null once recorded or dismissed) */
+  viewedInPortalAt?: string | null
+  paymentClaim?: { claimedAt: string; note: string | null; contactId: string | null } | null
   creditNotes: InvoiceCreditNoteSummary[]
   createdAt: string
 }
@@ -238,4 +241,10 @@ export async function getSupplierInvoices(params?: { from?: string; to?: string 
   const response = await api.get('/invoices/supplier-invoices', { params })
   const data = response.data?.data ?? response.data
   return data.items ?? []
+}
+
+/** Sprint 30 — Accounts: a portal "I have paid this" claim was not received */
+export async function dismissPaymentClaim(id: string): Promise<Invoice> {
+  const response = await api.post(`/invoices/${id}/payment-claim/dismiss`, {})
+  return response.data?.data ?? response.data
 }

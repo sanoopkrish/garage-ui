@@ -25,9 +25,15 @@ const FEATURES: { key: keyof PortalSettings['features']; label: string; descript
   { key: 'jobStatus', label: 'Job progress', description: 'Customers see each job\'s stage in plain words, visit dates and what happens next.' },
   { key: 'documents', label: 'Shared photos and documents', description: 'Files you tick "Share with customer" on the job, plus anything in the automatic list below.' },
   { key: 'messages', label: 'Messages', description: 'Customers can ask a question on a job; the Workshop Manager and Receptionist are notified and reply from the job page.' },
-  { key: 'quotes', label: 'Quote approval online', description: 'Approve or decline quote lines in the portal.', soon: 'Sprint 30' },
-  { key: 'invoices', label: 'Invoices and statements', description: 'Download invoices, credit notes and statements; "I\'ve paid this".', soon: 'Sprint 30' },
-  { key: 'booking', label: 'Online booking', description: 'Book a job with a damage body map and preferred dates.', soon: 'Sprint 31' },
+  { key: 'quotes', label: 'Quote approval online', description: 'Customers read the quote, approve or decline each line, give a reason and sign on screen. The quote email gets a button to the portal.' },
+  { key: 'invoices', label: 'Invoices and statements', description: 'Download invoices, credit notes and certificates, trade statements, bank details with the reference, and "I\'ve paid this" which flags the invoice for Accounts.' },
+  { key: 'booking', label: 'Online booking', description: 'Customers book a job: vehicle, service, description, damage on a body map, workshop or on-site, up to three preferred dates. Requests land in Workshop → Bookings.' },
+]
+
+const quotePdfOptions = [
+  { value: 'auto', label: 'Automatic — attach the PDF only when quotes are not handled in the portal' },
+  { value: 'always', label: 'Always attach the PDF' },
+  { value: 'never', label: 'Never attach the PDF' },
 ]
 
 const linkChannelOptions = [
@@ -72,6 +78,7 @@ async function load() {
     Object.assign(s, JSON.parse(JSON.stringify(DEFAULT_PORTAL_SETTINGS)), p ?? {}, {
       features: { ...DEFAULT_PORTAL_SETTINGS.features, ...(p?.features ?? {}) },
       statusWording: { ...DEFAULT_PORTAL_SETTINGS.statusWording, ...(p?.statusWording ?? {}) },
+      booking: { ...DEFAULT_PORTAL_SETTINGS.booking, ...(p?.booking ?? {}), services: [...(p?.booking?.services ?? DEFAULT_PORTAL_SETTINGS.booking.services)] },
     })
   } catch {
     ToastService.error('Failed to load portal settings')
@@ -94,6 +101,10 @@ async function save() {
         statusWording: Object.fromEntries(STATUSES.map((st) => [st, (s.statusWording[st] ?? '').trim() || DEFAULT_PORTAL_SETTINGS.statusWording[st]])),
         sessionDays: Math.max(1, Math.min(90, Number(s.sessionDays) || 30)),
         messageWindowDays: Math.max(0, Math.min(365, Number(s.messageWindowDays) || 0)),
+        quoteSignature: s.quoteSignature,
+        quoteEmailPdf: s.quoteEmailPdf,
+        showBankDetails: s.showBankDetails,
+        booking: { ...s.booking, leadDays: Math.max(0, Math.min(30, Number(s.booking.leadDays) || 0)), horizonDays: Math.max(7, Math.min(120, Number(s.booking.horizonDays) || 28)), services: s.booking.services.length ? s.booking.services : DEFAULT_PORTAL_SETTINGS.booking.services },
       },
     })
     ToastService.success('Portal settings saved')
@@ -168,6 +179,35 @@ const inputClass = 'text-sm rounded-lg border border-slate-200 dark:border-dark-
             :label="c.label"
             @update:model-value="(v) => toggleShare(c.value, v)"
           />
+        </div>
+      </div>
+
+      <div class="space-y-3" :class="s.features.quotes || s.features.invoices ? '' : 'opacity-50'">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Quotes and invoices online</p>
+        <UiToggle v-model="s.quoteSignature" :disabled="!canUpdate || !s.features.quotes" label="Ask for a signature when approving a quote" description="The customer draws a signature on screen; it is saved on the job with the approval." />
+        <UiSelect v-model="s.quoteEmailPdf" label="Quote email attachment" :options="quotePdfOptions" :disabled="!canUpdate" />
+        <p class="text-xs text-slate-400">Automatic: the PDF is attached only when the portal is not handling quotes. The PDF is always downloadable in the portal.</p>
+        <UiToggle v-model="s.showBankDetails" :disabled="!canUpdate || !s.features.invoices" label="Show bank details for transfers" description="Sort code, account number and the invoice number as reference, from Settings → Billing. Off: the customer is asked to call for payment details." />
+      </div>
+
+      <div class="space-y-3" :class="s.features.booking ? '' : 'opacity-50'">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Online booking</p>
+        <div class="flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+          <span>Earliest bookable day</span>
+          <input v-model.number="s.booking.leadDays" type="number" min="0" max="30" :disabled="!canUpdate || !s.features.booking" :class="[inputClass, 'w-20']" />
+          <span>days ahead, up to</span>
+          <input v-model.number="s.booking.horizonDays" type="number" min="7" max="120" :disabled="!canUpdate || !s.features.booking" :class="[inputClass, 'w-20']" />
+          <span>days ahead</span>
+        </div>
+        <UiToggle v-model="s.booking.showAvailability" :disabled="!canUpdate || !s.features.booking" label="Show which days have room" description="Days are available when at least one technician has a job's worth of hours free on the planner. Off: customers request dates and you always confirm." />
+        <UiToggle v-model="s.booking.onSiteAllowed" :disabled="!canUpdate || !s.features.booking" label="Allow on-site (engineer visits) bookings" />
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Services offered online (one per line)</label>
+          <textarea :value="s.booking.services.join('\n')" rows="4" :disabled="!canUpdate || !s.features.booking" :class="[inputClass, 'w-full']" @input="s.booking.services = ($event.target as HTMLTextAreaElement).value.split('\n').map((x) => x.trim()).filter(Boolean)" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Note shown on the booking page</label>
+          <textarea v-model="s.booking.note" rows="2" maxlength="500" :disabled="!canUpdate || !s.features.booking" :class="[inputClass, 'w-full']" placeholder="e.g. Please bring your locking wheel nut key." />
         </div>
       </div>
 

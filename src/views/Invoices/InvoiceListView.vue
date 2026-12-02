@@ -142,6 +142,7 @@ onMounted(() => load(1))
         <td class="px-4 py-3.5 text-slate-500 dark:text-slate-400">{{ gbp(inv.balance) }}</td>
         <td class="px-4 py-3.5">
           <UiBadge v-if="inv.status === InvoiceStatus.ISSUED" :variant="(paymentStatusVariant[inv.paymentStatus] as any)" dot>{{ paymentStatusLabels[inv.paymentStatus] }}</UiBadge>
+          <UiBadge v-if="inv.paymentClaim" variant="progress" dot :title="`Customer says paid ${new Date(inv.paymentClaim.claimedAt).toLocaleString('en-GB')}${inv.paymentClaim.note ? ' — ' + inv.paymentClaim.note : ''}`">Customer says paid</UiBadge>
           <UiBadge v-if="inv.accountingSyncStatus === 'synced'" variant="done">Xero</UiBadge>
           <UiBadge v-else-if="inv.accountingSyncStatus === 'error'" variant="cancelled">Xero !</UiBadge>
           <UiBadge v-else variant="pending" dot>{{ invoiceStatusLabels[inv.status] }}</UiBadge>

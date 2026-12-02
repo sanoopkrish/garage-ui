@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/notification.enum.ts
-// Generated at: 2026-11-24T12:06:19.318Z
+// Generated at: 2026-12-02T14:48:43.709Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum NotificationRecipientTag {

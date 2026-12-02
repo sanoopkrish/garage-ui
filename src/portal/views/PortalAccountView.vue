@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { LogOut, Mail, Phone, UserRound, Building2 } from 'lucide-vue-next'
+import { LogOut, Mail, Phone, UserRound, Building2, FileBarChart2, FolderOpen } from 'lucide-vue-next'
+import { portalApi } from '../portal.api'
 import PortalLayout from '../PortalLayout.vue'
 import { usePortalStore } from '../portal.store'
 
@@ -30,6 +31,14 @@ async function signOut() {
           <div v-if="portal.contact?.phone" class="flex items-center gap-2 text-slate-600 dark:text-slate-300"><Phone class="w-4 h-4 text-slate-400" /> {{ portal.contact.phone }}</div>
         </dl>
         <p class="text-xs text-slate-400 mt-4">To change these details, or to add someone else from your company, contact {{ portal.me?.workshop.name ?? 'the workshop' }}.</p>
+      </section>
+
+      <section v-if="portal.features.invoices || portal.features.documents" class="card">
+        <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Documents</h2>
+        <div class="flex flex-col gap-2">
+          <button v-if="portal.isTrade && portal.features.invoices" type="button" class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 hover:text-brand-500" @click="portalApi.openPdf('/portal/statement/pdf')"><FileBarChart2 class="w-4 h-4 text-slate-400" /> Statement of account (PDF)</button>
+          <router-link :to="{ name: 'portal-documents' }" class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 hover:text-brand-500"><FolderOpen class="w-4 h-4 text-slate-400" /> All invoices, certificates and reports</router-link>
+        </div>
       </section>
 
       <section class="card">

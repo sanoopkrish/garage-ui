@@ -55,8 +55,10 @@ async function login() {
   }
 }
 
-onMounted(() => {
-  if (portal.isSignedIn) router.replace({ name: 'portal-home' })
+onMounted(async () => {
+  if (portal.isSignedIn) return router.replace({ name: 'portal-home' })
+  // Ask before showing a form: the garage may have the portal switched off (module or settings)
+  try { const st = await portalAuth.status(); portal.disabled = !st.enabled } catch { /* keep the form; a sign-in attempt reports PORTAL_DISABLED itself */ }
 })
 </script>
 

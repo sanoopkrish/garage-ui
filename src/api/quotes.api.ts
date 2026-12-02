@@ -30,6 +30,12 @@ export interface Quote {
   grossTotal: number
   approvedNetTotal: number
   createdAt: string
+  /** Sprint 30 — customer portal */
+  viewedInPortalAt?: string | null
+  respondedByContactId?: string | null
+  respondedByContactName?: string | null
+  signatureAttachmentId?: string | null
+  declineReason?: string | null
 }
 
 export interface QuoteLineInput {

@@ -5,7 +5,8 @@ import UiBadge from '@/components/Ui/UiBadge.vue'
 import UiModal from '@/components/Ui/UiModal.vue'
 import UiInput from '@/components/Ui/UiInput.vue'
 import UiSelect from '@/components/Ui/UiSelect.vue'
-import { FileText, Plus, Send, Trash2, CheckCircle2, XCircle, Download, Sparkles, Loader2 } from 'lucide-vue-next'
+import { FileText, Plus, Send, Trash2, CheckCircle2, XCircle, Download, Sparkles, Loader2, Globe, PenLine } from 'lucide-vue-next'
+import { listAttachments, getViewUrl } from '@/api/files.api'
 import { suggestQuoteLines } from '@/api/ai.api'
 import { AIFeatureType, useAiFeatures } from '@/composables/useAiFeatures'
 import { getQuotesForJob, createQuote, sendQuote, respondQuote, deleteQuote, downloadQuotePdf } from '@/api/quotes.api'
@@ -32,6 +33,24 @@ const { hasAnyPermission: canViewPricing } = usePermissions([
 
 const quotes = ref<Quote[]>([])
 const loading = ref(true)
+// Sprint 30 — signatures drawn in the portal are job attachments (category signature); map id → view URL
+const signatureUrls = ref<Record<string, string>>({})
+const signaturePreview = ref<string | null>(null)
+
+async function loadSignatures(list: Quote[]) {
+  const ids = list.map((q) => q.signatureAttachmentId).filter((id): id is string => !!id && !signatureUrls.value[id])
+  if (!ids.length) return
+  try {
+    const files = await listAttachments('job', props.jobId, 'signature')
+    for (const f of files) {
+      if (ids.includes(f.id)) getViewUrl(f.s3Key, f.contentType).then((u) => { signatureUrls.value[f.id] = u }).catch(() => undefined)
+    }
+  } catch { /* thumbnails are optional */ }
+}
+
+function when(iso: string | null | undefined): string {
+  return iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+}
 
 const statusLabels: Record<QuoteStatus, string> = {
   [QuoteStatus.DRAFT]: 'Draft',
@@ -58,6 +77,7 @@ async function load() {
   loading.value = true
   try {
     quotes.value = await getQuotesForJob(props.jobId)
+    loadSignatures(quotes.value)
   } catch {
     ToastService.error('Failed to load quotes')
   } finally {
@@ -263,6 +283,20 @@ onMounted(load)
           </span>
         </div>
 
+        <!-- Sprint 30 — what happened in the customer portal -->
+        <div v-if="q.viewedInPortalAt || q.respondedByContactName || q.declineReason" class="mb-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-900/15 border border-emerald-100 dark:border-emerald-900/40 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+          <p class="inline-flex items-center gap-1.5 flex-wrap">
+            <Globe class="w-3.5 h-3.5 text-emerald-600" />
+            <template v-if="q.respondedByContactName">
+              <span>{{ q.status === QuoteStatus.REJECTED ? 'Declined' : q.status === QuoteStatus.PARTIALLY_APPROVED ? 'Partially approved' : 'Approved' }} online by <strong>{{ q.respondedByContactName }}</strong> on {{ when(q.respondedAt) }}</span>
+              <button v-if="q.signatureAttachmentId" type="button" class="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 hover:underline" @click="signaturePreview = signatureUrls[q.signatureAttachmentId] ?? null"><PenLine class="w-3 h-3" /> signed</button>
+            </template>
+            <span v-else>Viewed online {{ when(q.viewedInPortalAt) }}</span>
+          </p>
+          <img v-if="q.signatureAttachmentId && signatureUrls[q.signatureAttachmentId]" :src="signatureUrls[q.signatureAttachmentId]" alt="Customer signature" class="h-10 max-w-[200px] object-contain bg-white rounded border border-slate-200 cursor-zoom-in" @click="signaturePreview = signatureUrls[q.signatureAttachmentId]" />
+          <p v-if="q.declineReason" class="text-red-600 dark:text-red-400"><span class="font-medium">Customer's reason:</span> {{ q.declineReason }}</p>
+        </div>
+
         <table class="w-full text-sm mb-2">
           <tbody class="divide-y divide-slate-50 dark:divide-dark-border">
             <tr v-for="line in q.lines" :key="line.id">
@@ -372,5 +406,9 @@ onMounted(load)
         <UiButton :loading="respondSubmitting" @click="submitRespond">Record Response</UiButton>
       </template>
     </UiModal>
+  </div>
+  <!-- Sprint 30 — full-size signature -->
+  <div v-if="signaturePreview" class="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-6" @click="signaturePreview = null">
+    <img :src="signaturePreview" alt="Customer signature" class="max-w-full max-h-[70vh] bg-white rounded-lg p-4" />
   </div>
 </template>

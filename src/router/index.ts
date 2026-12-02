@@ -49,6 +49,14 @@ const routes = [
   { path: '/portal/home', name: 'portal-home', component: () => import('@/portal/views/PortalHomeView.vue'), meta: { title: 'Your jobs', requiresAuth: false, portal: true, portalAuth: true } },
   { path: '/portal/jobs/:id', name: 'portal-job', component: () => import('@/portal/views/PortalJobView.vue'), meta: { title: 'Job', requiresAuth: false, portal: true, portalAuth: true } },
   { path: '/portal/account', name: 'portal-account', component: () => import('@/portal/views/PortalAccountView.vue'), meta: { title: 'Your account', requiresAuth: false, portal: true, portalAuth: true } },
+  // Sprint 30 — quotes, invoices, documents
+  { path: '/portal/quotes/:id', name: 'portal-quote', component: () => import('@/portal/views/PortalQuoteView.vue'), meta: { title: 'Quote', requiresAuth: false, portal: true, portalAuth: true } },
+  { path: '/portal/invoices', name: 'portal-invoices', component: () => import('@/portal/views/PortalInvoicesView.vue'), meta: { title: 'Invoices', requiresAuth: false, portal: true, portalAuth: true } },
+  { path: '/portal/invoices/:id', name: 'portal-invoice', component: () => import('@/portal/views/PortalInvoiceView.vue'), meta: { title: 'Invoice', requiresAuth: false, portal: true, portalAuth: true } },
+  { path: '/portal/documents', name: 'portal-documents', component: () => import('@/portal/views/PortalDocumentsView.vue'), meta: { title: 'Documents', requiresAuth: false, portal: true, portalAuth: true } },
+  // Sprint 31 — online booking
+  { path: '/portal/book', name: 'portal-book', component: () => import('@/portal/views/PortalBookView.vue'), meta: { title: 'Book a job', requiresAuth: false, portal: true, portalAuth: true } },
+  { path: '/portal/bookings/:id', name: 'portal-booking', component: () => import('@/portal/views/PortalBookingView.vue'), meta: { title: 'Booking', requiresAuth: false, portal: true, portalAuth: true } },
 
   // Field engineer (Module 8) — mobile-first views, own layout
   {
@@ -192,6 +200,13 @@ const routes = [
     name: 'schedule',
     component: () => import('@/views/Schedule/ScheduleView.vue'),
     meta: { title: 'Schedule', requiresAuth: true, permissionKey: 'menus.workshop.schedule.read' },
+  },
+  // Sprint 31 — online bookings inbox
+  {
+    path: '/workshop/bookings',
+    name: 'workshop-bookings',
+    component: () => import('@/views/Bookings/BookingsInboxView.vue'),
+    meta: { title: 'Bookings', requiresAuth: true, permissionKey: 'menus.workshop.bookings.read' },
   },
   // Sprint 27 — Assignments planner (technicians × days)
   {

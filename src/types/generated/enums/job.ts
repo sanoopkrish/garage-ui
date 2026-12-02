@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/job.enum.ts
-// Generated at: 2026-11-24T14:37:23.389Z
+// Generated at: 2026-12-02T14:48:57.593Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum JobStatus {

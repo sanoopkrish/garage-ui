@@ -188,6 +188,7 @@ onMounted(() => { load(); loadCustomer() })
           <router-link :to="`/invoices/${inv.id}`" class="font-semibold text-brand-600 hover:underline">{{ inv.invoiceNumber }}</router-link>
           <UiBadge variant="info" dot>{{ invoiceStatusLabels[inv.status] }}</UiBadge>
           <UiBadge v-if="inv.status === InvoiceStatus.ISSUED" :variant="(paymentStatusVariant[inv.paymentStatus] as any)" dot>{{ paymentStatusLabels[inv.paymentStatus] }}</UiBadge>
+          <UiBadge v-if="inv.paymentClaim" variant="progress" dot :title="`Customer says paid ${new Date(inv.paymentClaim.claimedAt).toLocaleString('en-GB')}${inv.paymentClaim.note ? ' — ' + inv.paymentClaim.note : ''}`">Customer says paid</UiBadge>
           <a
             v-if="inv.accountingSyncStatus === 'synced' && inv.accountingExternalId"
             :href="`https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=${inv.accountingExternalId}`"

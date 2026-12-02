@@ -42,6 +42,10 @@ const IDS = {
   customerPortal: '9f4b2472-58ff-4297-81c7-1bfa705d3a46', // James Mitchell — portal contact + message thread
   jobPortalThread: '8651121e-fe01-4cd1-bfb8-07241b0504c9', // JOB-00009 — customer message + office reply
   jobSharedPhoto: 'ff211075-6745-481f-8c86-e7c97376a16f', // JOB-00010 — a photo shared with the customer
+  // Sprint 30
+  jobOnlineQuote: 'ff211075-6745-481f-8c86-e7c97376a16f', // JOB-00010 — quote answered online with a signature
+  invoiceClaim: 'f6c1435d-9fa1-4e10-bd60-c15ffe21390e', // INV-00013 — "Customer says paid" (seed:portal)
+  // Sprint 31 — looked up at run time: newest open booking (seed:portal) and a job with a check-in
 }
 const PORTAL_CONTACT_EMAIL = process.env.HELP_PORTAL_EMAIL || 'james.mitchell@example.com'
 // Demo data lives in these weeks; list screens are stepped back to them
@@ -68,6 +72,18 @@ async function mintPortalToken(email) {
   await c.query(`INSERT INTO portal_access_tokens (contact_id, company_id, token_hash, purpose, expires_at) VALUES ($1, $2, $3, 'magic_link', NOW() + interval '15 minutes')`, [rows[0].id, rows[0].company_id, crypto.createHash('sha256').update(token).digest('hex')])
   await c.end()
   return token
+}
+/** Sprint 30 — the newest quote still waiting for approval on the contact's account, or null */
+async function latestSentQuote(email) {
+  const apiDir = path.resolve(__dirname, '../../garage-api')
+  require(path.join(apiDir, 'node_modules/dotenv')).config({ path: path.join(apiDir, '.env') })
+  const { Client } = require(path.join(apiDir, 'node_modules/pg'))
+  const c = new Client({ host: process.env.DB_HOST, port: +(process.env.DB_PORT || 5432), user: process.env.DB_USERNAME || process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_DATABASE || process.env.DB_NAME, ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined })
+  await c.connect()
+  const { rows } = await c.query(`SELECT q.id FROM quotes q JOIN jobs j ON j.id = q.job_id JOIN portal_contacts pc ON pc.customer_id = j.customer_id AND pc.company_id = q.company_id
+     JOIN companies co ON co.id = q.company_id WHERE co.subdomain = $1 AND LOWER(pc.email) = LOWER($2) AND q.status = 'sent' AND q.responded_at IS NULL AND j.deleted_at IS NULL ORDER BY q.sent_at DESC NULLS LAST LIMIT 1`, [process.env.HELP_TENANT || 'demo', email])
+  await c.end()
+  return rows[0]?.id ?? null
 }
 /** Element screenshot of the card whose <h2> text matches, grown to fit */
 async function cardShot(page, heading, name, max = 2400) {
@@ -181,6 +197,22 @@ async function removeToasts(page) {
   await go(page, `/customers/${IDS.customerPortal}`, 2500); await cardShot(page, 'Customer portal', 'customers-portal')
   await go(page, `/jobs/${IDS.jobPortalThread}`, 2800); await cardShot(page, 'Job notes', 'job-customer-messages')
   await go(page, `/jobs/${IDS.jobSharedPhoto}`, 2800); await cardShot(page, 'Photos & Files', 'job-share-customer')
+  // Sprint 30 — quote answered online, invoice the customer says is paid
+  await go(page, `/jobs/${IDS.jobOnlineQuote}`, 2800); await cardShot(page, 'Quotes', 'job-quote-online')
+  // Sprint 31 — bookings inbox + detail, check-in form with the body map
+  await go(page, '/workshop/bookings', 2800); await shot(page, 'bookings-inbox')
+  if (!ONLY || ONLY.has('booking-detail')) {
+    const opened = await page.evaluate(() => { const row = Array.from(document.querySelectorAll('main tbody tr')).find((r) => /New|Dates offered/.test(r.textContent)); row?.click(); return !!row })
+    if (opened) { await sleep(2500); await page.setViewport({ width: 1440, height: 1400 }); await sleep(600); await shot(page, 'booking-detail'); await page.setViewport({ width: 1440, height: 900 }); await page.keyboard.press('Escape'); await sleep(400) } else log('booking-detail MISS')
+  }
+  if (!ONLY || ONLY.has('form-checkin-bodymap')) {
+    await go(page, `/jobs/${IDS.jobSharedPhoto}`, 2500) // JOB-00010 is still Booked, so the Check In Vehicle button is there
+    const ok = await page.evaluate(() => { const b = Array.from(document.querySelectorAll('main button')).find((e) => /Check in vehicle|Edit check-in/i.test(e.textContent)); b?.click(); return !!b })
+    if (ok) { await sleep(1200)
+      // mark two panels so the drawing is not empty (the modal is closed without saving)
+      for (const zone of ['bonnet', 'front_bumper']) { await page.evaluate((z) => { const g = Array.from(document.querySelectorAll('svg g[data-zone]')).find((e) => e.getAttribute('data-zone') === z); g?.dispatchEvent(new MouseEvent('click', { bubbles: true })) }, zone); await sleep(400); await clickText(page, 'Add mark', 'button'); await sleep(400) } await page.setViewport({ width: 1440, height: 1500 }); await sleep(600); await shot(page, 'form-checkin-bodymap'); await page.setViewport({ width: 1440, height: 900 }); await page.keyboard.press('Escape'); await sleep(400) } else log('form-checkin-bodymap MISS (no check-in button)')
+  }
+  await go(page, `/invoices/${IDS.invoiceClaim}`, 2800); await tall(page, 'invoice-customer-paid', 1800)
   await go(page, '/vehicles'); await shot(page, 'vehicles-list')
   await go(page, `/vehicles/${IDS.vehicle}`, 2500); await tall(page, 'vehicle-detail')
   await go(page, '/technicians'); await shot(page, 'technicians-list')
@@ -336,6 +368,20 @@ async function removeToasts(page) {
   if (ptoken) {
     await go(pp, `/portal/link/${ptoken}`, 3500); await pshot('portal-home')
     await go(pp, `/portal/jobs/${IDS.jobPortalThread}`, 3000); await pshot('portal-job')
+    // Sprint 30
+    const sentQuote = await latestSentQuote(process.env.HELP_PORTAL_QUOTE_EMAIL || 'sarah.johnson@example.com').catch(() => null)
+    if (sentQuote) {
+      const ptoken2 = await mintPortalToken(process.env.HELP_PORTAL_QUOTE_EMAIL || 'sarah.johnson@example.com').catch(() => null)
+      if (ptoken2) { await go(pp, `/portal/link/${ptoken2}`, 3000); await go(pp, `/portal/quotes/${sentQuote}`, 3000); await pshot('portal-quote') }
+    } else log('portal-quote skipped: no quote waiting for approval')
+    await go(pp, `/portal/invoices/${IDS.invoiceClaim}`, 3000); await pshot('portal-invoice')
+    // Sprint 31 — back as the main portal contact (the quote step above signed in as another contact)
+    const ptoken3 = await mintPortalToken(PORTAL_CONTACT_EMAIL).catch(() => null)
+    if (ptoken3) await go(pp, `/portal/link/${ptoken3}`, 3000)
+    await go(pp, '/portal/book', 3000); await pshot('portal-book')
+    await go(pp, '/portal/home', 2500)
+    const bk = await pp.waitForSelector('a[href*="/portal/bookings/"]', { timeout: 8000 }).then((el) => el.evaluate((a) => a.getAttribute('href'))).catch(() => null)
+    if (bk) { await go(pp, bk, 2500); await pshot('portal-booking') } else log('portal-booking skipped: no booking on the home page')
   } else log('portal-home / portal-job skipped: no portal contact for', PORTAL_CONTACT_EMAIL)
 
   await browser.close()

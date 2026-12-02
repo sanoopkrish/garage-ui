@@ -41,5 +41,5 @@ npm run generate:types
 
 ## Generated Files
 
-Last generated: 2026-11-24T12:06:19.322Z
+Last generated: 2026-12-02T14:48:43.724Z
 

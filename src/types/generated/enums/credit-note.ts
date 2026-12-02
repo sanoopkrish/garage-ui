@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/credit-note.enum.ts
-// Generated at: 2026-11-24T14:37:23.392Z
+// Generated at: 2026-12-02T14:48:57.594Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum CreditNoteStatus {

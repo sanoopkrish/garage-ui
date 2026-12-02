@@ -1,6 +1,6 @@
 // Auto-generated from backend constants
 // Source: src/shared/constants/module-configuration.ts
-// Generated at: 2026-11-24T12:06:19.321Z
+// Generated at: 2026-12-02T14:48:43.722Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 
@@ -25,8 +25,8 @@ export type ModuleKey = typeof CONFIGURABLE_MODULE_KEYS[number];
  */
 export const MODULE_SUBMODULES: Record<ModuleKey, readonly string[]> = {
   dashboard: [],
-  workshop:  ['jobs', 'schedule', 'assignments'],
-  crm:       ['customers', 'vehicles'],
+  workshop:  ['jobs', 'schedule', 'assignments', 'bookings'],
+  crm:       ['customers', 'vehicles', 'portal'],
   team:      ['technicians'],
   stock:     ['inventory'],
   finance:   ['invoices', 'statements', 'supplierInvoices', 'creditNotes', 'procurement', 'suppliers', 'priceList'],
@@ -135,6 +135,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; description?: st
   jobs:        { label: 'Jobs',        description: 'Work orders and repair jobs' },
   schedule:    { label: 'Schedule',    description: 'Appointment scheduling' },
   assignments: { label: 'Assignments', description: 'Week planner — who is on which job on which day' },
+  bookings:    { label: 'Bookings',    description: 'Online booking requests from the customer portal (needs CRM → Portal)' },
   customers:   { label: 'Customers',   description: 'Customer records' },
   vehicles:    { label: 'Vehicles',    description: 'Vehicle records' },
   technicians: { label: 'Technicians', description: 'Technician profiles' },

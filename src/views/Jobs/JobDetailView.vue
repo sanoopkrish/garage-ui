@@ -7,7 +7,7 @@ import UiBadge from '@/components/Ui/UiBadge.vue'
 import UiModal from '@/components/Ui/UiModal.vue'
 import UiInput from '@/components/Ui/UiInput.vue'
 import UiSelect from '@/components/Ui/UiSelect.vue'
-import { ArrowLeft, Car, User, ClipboardCheck, KeyRound, StickyNote, History, RotateCcw, Fuel, Sparkles, Loader2, MapPin, Navigation, FileText, Bot, Handshake } from 'lucide-vue-next'
+import { ArrowLeft, Car, User, ClipboardCheck, KeyRound, StickyNote, History, RotateCcw, Fuel, Sparkles, Loader2, MapPin, Navigation, FileText, Bot, Handshake, CalendarCheck } from 'lucide-vue-next'
 import { WorkLocation } from '@/types/generated/enums/job'
 import JobQuotesCard from '@/components/Jobs/JobQuotesCard.vue'
 import JobInvoiceCard from '@/components/Jobs/JobInvoiceCard.vue'
@@ -16,6 +16,8 @@ import JobAssignmentsCard from '@/components/Jobs/JobAssignmentsCard.vue'
 import JobChecklistCard from '@/components/Jobs/JobChecklistCard.vue'
 import JobAttachmentsCard from '@/components/Jobs/JobAttachmentsCard.vue'
 import JobNotesCard from '@/components/Jobs/JobNotesCard.vue'
+import VehicleBodyMap from '@/components/Vehicle/VehicleBodyMap.vue'
+import { getBookingForJob, type BookingForJob } from '@/api/bookings.api'
 import AiRewriteButton from '@/components/Ui/AiRewriteButton.vue'
 import { draftDamageNotes } from '@/api/ai.api'
 import { AIFeatureType, useAiFeatures } from '@/composables/useAiFeatures'
@@ -74,6 +76,7 @@ function formatDate(dateStr?: string | null, withTime = false): string {
 async function load() {
   try {
     job.value = await jobsStore.getJob(route.params.id as string)
+    await loadBooking()
   } catch {
     ToastService.error('Failed to load job')
     router.push('/jobs')
@@ -226,11 +229,19 @@ async function saveNotes() {
 
 // ── Check-in ──────────────────────────────────────────────────────────────────
 const showCheckinModal = ref(false)
+// Sprint 31 — the online booking this job came from (damage marks pre-fill the check-in)
+const booking = ref<BookingForJob | null>(null)
+async function loadBooking() {
+  booking.value = null
+  if (!job.value?.bookingRequestId) return
+  try { booking.value = await getBookingForJob(job.value.id) } catch { /* card simply stays hidden */ }
+}
 const checkinSubmitting = ref(false)
 
 const checkinForm = reactive({
   fuelLevel: FuelLevel.HALF as FuelLevel,
   mileage: '',
+  damageMarks: [] as { zone: string; type: string; note?: string | null }[], // Sprint 31
   bodyworkNotes: '',
   sundryNotes: '',
   keyTagNumber: '',
@@ -271,6 +282,7 @@ function openCheckinModal() {
   checkinForm.fuelLevel = FuelLevel.HALF
   checkinForm.mileage = ''
   checkinForm.bodyworkNotes = ''
+  checkinForm.damageMarks = booking.value?.damageMarks ? [...booking.value.damageMarks] : []
   checkinForm.sundryNotes = ''
   checkinForm.keyTagNumber = ''
   checkinForm.lockBoxLocation = ''
@@ -290,6 +302,7 @@ async function submitCheckin() {
       fuelLevel: checkinForm.fuelLevel,
       mileage: Number(checkinForm.mileage),
       bodyworkNotes: checkinForm.bodyworkNotes.trim() || undefined,
+      damageMarks: checkinForm.damageMarks,
       sundryNotes: checkinForm.sundryNotes.trim() || undefined,
       keyTagNumber: checkinForm.keyTagNumber.trim() || undefined,
       lockBoxLocation: checkinForm.lockBoxLocation.trim() || undefined,
@@ -460,6 +473,20 @@ onMounted(load)
         />
 
         <!-- Check-in card -->
+        <!-- Sprint 31 — booked online -->
+        <div v-if="booking" class="card" data-help="job-booking">
+          <div class="flex items-center gap-2 mb-2">
+            <CalendarCheck class="w-4 h-4 text-brand-500" />
+            <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Booked online</h2>
+            <router-link :to="{ path: '/workshop/bookings', query: { open: booking.id } }" class="ml-auto text-xs text-brand-500 hover:underline">{{ booking.bookingNumber }}</router-link>
+          </div>
+          <p class="text-sm text-slate-600 dark:text-slate-300">{{ booking.service }}<template v-if="booking.contactName"> · booked by {{ booking.contactName }}</template><template v-if="booking.poNumber"> · PO {{ booking.poNumber }}</template></p>
+          <div v-if="booking.damageMarks.length" class="mt-2">
+            <p class="text-xs text-slate-400 mb-1">Damage the customer marked ({{ booking.damageMarks.length }})</p>
+            <VehicleBodyMap :model-value="booking.damageMarks" readonly compact />
+          </div>
+        </div>
+
         <div class="card">
           <div class="flex items-center gap-2 mb-3">
             <ClipboardCheck class="w-4 h-4 text-brand-500" />
@@ -470,6 +497,10 @@ onMounted(load)
             <div class="flex justify-between"><span class="text-slate-400 flex items-center gap-1"><Fuel class="w-3.5 h-3.5" /> Fuel</span><span class="font-medium text-slate-700 dark:text-slate-200">{{ fuelLevelLabels[job.checkin.fuelLevel] }}</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Mileage</span><span class="font-medium text-slate-700 dark:text-slate-200">{{ job.checkin.mileage.toLocaleString('en-GB') }} mi</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Checked in</span><span class="text-slate-700 dark:text-slate-200">{{ formatDate(job.checkin.checkedInAt, true) }}</span></div>
+            <div v-if="job.checkin.damageMarks?.length" class="pt-1">
+              <p class="text-xs text-slate-400 mb-1">Damage marked at check-in</p>
+              <VehicleBodyMap :model-value="job.checkin.damageMarks" readonly compact />
+            </div>
             <div v-if="job.checkin.bodyworkNotes" class="pt-1">
               <p class="text-xs text-slate-400 mb-0.5">Bodywork / damage</p>
               <p class="text-slate-600 dark:text-slate-300">{{ job.checkin.bodyworkNotes }}</p>
@@ -650,8 +681,13 @@ onMounted(load)
           <UiInput v-model="checkinForm.mileage" label="Mileage" type="number" placeholder="42000" required :error="checkinErrors.mileage" />
         </div>
         <div>
+          <label class="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">Body map <span class="font-normal text-slate-400">— tap a panel to mark damage</span></label>
+          <VehicleBodyMap v-model="checkinForm.damageMarks" compact />
+          <p v-if="booking?.damageMarks?.length" class="text-xs text-slate-400 mt-1">Pre-filled from online booking {{ booking.bookingNumber }} — check it against the vehicle.</p>
+        </div>
+        <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="block text-sm font-medium text-slate-600 dark:text-slate-300">Bodywork marks / damage</label>
+            <label class="block text-sm font-medium text-slate-600 dark:text-slate-300">Other notes on bodywork</label>
             <button
               v-if="hasFeature(AIFeatureType.PHOTO_DAMAGE_NOTES)"
               type="button"

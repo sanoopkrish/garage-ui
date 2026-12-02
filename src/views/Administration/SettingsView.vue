@@ -28,6 +28,8 @@ const { hasPermission: canSeeDashboard } = usePermissions('menus.administration.
 // The same keys the API asks for on these three loads
 const { hasAnyPermission: canLoadCompany } = usePermissions(['menus.administration.company.general.read', 'menus.administration.settings.business.read'])
 const { hasPermission: canLoadNotifySettings } = usePermissions('menus.administration.settings.notifications.companySettings.read')
+// Sprint 29/31 — the Portal tab only when the Customer portal module is switched on for the company (authStore.can applies the module switch)
+const { hasPermission: canSeePortal } = usePermissions('menus.crm.portal.read')
 
 const tabs = computed(() => [
   ...(canSeeBusiness.value ? [{ key: 'business', label: 'Business', icon: Building2 }] : []),
@@ -35,7 +37,7 @@ const tabs = computed(() => [
   ...(canSeeBusiness.value ? [{ key: 'workshop', label: 'Workshop', icon: Wrench }] : []),
   ...(canSeeBusiness.value ? [{ key: 'working-time', label: 'Working time', icon: Clock }] : []),
   ...(canSeeBusiness.value ? [{ key: 'purchasing', label: 'Purchasing', icon: ShoppingCart }] : []),
-  ...(canSeeBusiness.value ? [{ key: 'portal', label: 'Portal', icon: Globe }] : []), // Sprint 29
+  ...(canSeeBusiness.value && canSeePortal.value ? [{ key: 'portal', label: 'Portal', icon: Globe }] : []), // Sprint 29
   ...(canSeeDashboard.value ? [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
   ...(canSeeNotify.value ? [{ key: 'notify', label: 'Notifications', icon: Bell }] : []),
   ...(canSeeIntegrations.value ? [{ key: 'integrations', label: 'Integrations', icon: Satellite }] : []),

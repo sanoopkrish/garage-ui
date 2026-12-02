@@ -1,6 +1,6 @@
 // Auto-generated from backend constants
 // Source: src/shared/constants/module-configuration.ts
-// Generated at: 2026-11-24T14:37:23.394Z
+// Generated at: 2026-12-02T14:48:57.595Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 
@@ -25,7 +25,7 @@ export type ModuleKey = typeof CONFIGURABLE_MODULE_KEYS[number];
  */
 export const MODULE_SUBMODULES: Record<ModuleKey, readonly string[]> = {
   dashboard: [],
-  workshop:  ['jobs', 'schedule', 'assignments'],
+  workshop:  ['jobs', 'schedule', 'assignments', 'bookings'],
   crm:       ['customers', 'vehicles', 'portal'],
   team:      ['technicians'],
   stock:     ['inventory'],
@@ -135,8 +135,10 @@ export const PERMISSION_LABELS: Record<string, { label: string; description?: st
   jobs:        { label: 'Jobs',        description: 'Work orders and repair jobs' },
   schedule:    { label: 'Schedule',    description: 'Appointment scheduling' },
   assignments: { label: 'Assignments', description: 'Week planner — who is on which job on which day' },
+  bookings:    { label: 'Bookings',    description: 'Online booking requests from the customer portal (needs CRM → Portal)' },
   customers:   { label: 'Customers',   description: 'Customer records' },
   vehicles:    { label: 'Vehicles',    description: 'Vehicle records' },
+  portal:      { label: 'Customer portal', description: 'Customers follow jobs, approve quotes, see invoices and book online' },
   technicians: { label: 'Technicians', description: 'Technician profiles' },
   inventory:   { label: 'Inventory',   description: 'Parts and stock management' },
   invoices:    { label: 'Invoices',    description: 'Invoice management' },
