@@ -6,7 +6,7 @@ import type { WorkLocation } from '@/types/generated/enums/job'
 
 /** Sprint 31 — office side of online bookings. */
 
-export interface BookingVehicle { id: string | null; registration: string; make: string | null; model: string | null }
+export interface BookingVehicle { id: string | null; registration: string; make: string | null; model: string | null; bodyType?: string | null }
 
 export interface Booking {
   id: string

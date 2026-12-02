@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/portal.enum.ts
-// Generated at: 2026-12-02T14:48:43.706Z
+// Generated at: 2026-12-02T14:48:57.592Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum PortalContactRole {

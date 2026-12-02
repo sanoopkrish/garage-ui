@@ -10,7 +10,7 @@ import UiBadge from '@/components/Ui/UiBadge.vue'
 import { useVehiclesStore } from '@/stores/vehicles.store'
 import { useCrudPermissions } from '@/composables/usePermissions'
 import { ToastService } from '@/services/toast.service'
-import { FuelType } from '@/types/generated/enums/vehicle'
+import { FuelType, VehicleBodyTypeLabels } from '@/types/generated/enums/vehicle'
 import type { JobStatus } from '@/types/generated/enums/job'
 import { jobStatusLabels, jobStatusBadgeVariant } from '@/utils/jobStatus'
 import type { Vehicle, VehicleHistory } from '@/api/vehicles.api'
@@ -123,6 +123,7 @@ onMounted(load)
           <div class="grid grid-cols-2 gap-2 text-sm">
             <div><p class="text-slate-400 text-xs">Colour</p><p class="font-medium text-slate-700 dark:text-slate-200">{{ vehicle.colour || '—' }}</p></div>
             <div><p class="text-slate-400 text-xs">Fuel</p><p class="font-medium text-slate-700 dark:text-slate-200">{{ vehicle.fuelType ? fuelLabels[vehicle.fuelType] : '—' }}</p></div>
+            <div><p class="text-slate-400 text-xs">Body type</p><p class="font-medium text-slate-700 dark:text-slate-200">{{ vehicle.bodyType ? VehicleBodyTypeLabels[vehicle.bodyType] : '—' }}</p></div>
             <div><p class="text-slate-400 text-xs">Mileage</p><p class="font-medium text-slate-700 dark:text-slate-200">{{ formatMileage(vehicle.latestMileage) }}</p></div>
             <div><p class="text-slate-400 text-xs">MOT Expiry</p><p class="font-medium text-amber-600">{{ formatDate(vehicle.motExpiryDate) }}</p></div>
             <div class="col-span-2"><p class="text-slate-400 text-xs">VIN</p><p class="font-mono text-xs text-slate-600 dark:text-slate-300">{{ vehicle.vin || '—' }}</p></div>

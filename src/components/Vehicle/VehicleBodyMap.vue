@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { X } from 'lucide-vue-next'
-import { DamageType, DamageTypeLabels, DamageZone, DamageZoneLabels, VehicleClass } from '@/types/generated/enums/booking'
+import { DamageType, DamageTypeLabels, DamageZone, DamageZoneLabels } from '@/types/generated/enums/booking'
+import { VehicleBodyType } from '@/types/generated/enums/vehicle'
 
 /**
  * Sprint 31 — vehicle body map. Five views (top, front, rear, left, right) of one vehicle with
  * named panels. Tap a panel to add a mark (type + note); marks are `{ zone, type, note }` and are
  * stored on bookings and job check-ins. Shared by the portal, the office check-in and the field app.
- * `readonly` renders the marks without controls. `vehicleClass` picks the car / van / coach drawing.
+ * `readonly` renders the marks without controls. `vehicleClass` (a VehicleBodyType) picks the car / SUV / van / pickup / coach drawing.
  *
  * Drawing: each view is one silhouette path; the clickable panels are simple shapes clipped to that
  * silhouette, so their edges follow the body. Glass, lights, grille, wheels, mirrors and seams are
@@ -15,7 +16,7 @@ import { DamageType, DamageTypeLabels, DamageZone, DamageZoneLabels, VehicleClas
  */
 export interface DamageMark { zone: DamageZone | string; type: DamageType | string; note?: string | null }
 
-const props = withDefaults(defineProps<{ modelValue: DamageMark[]; readonly?: boolean; vehicleClass?: VehicleClass | string; compact?: boolean }>(), { readonly: false, vehicleClass: 'car', compact: false })
+const props = withDefaults(defineProps<{ modelValue: DamageMark[]; readonly?: boolean; /** VehicleBodyType; null/unknown = car */ vehicleClass?: VehicleBodyType | string | null; compact?: boolean }>(), { readonly: false, vehicleClass: 'car', compact: false })
 const emit = defineEmits<{ 'update:modelValue': [marks: DamageMark[]] }>()
 
 const Z = DamageZone
@@ -25,8 +26,10 @@ type Deco = { d: string; fill?: string; stroke?: string; sw?: number }
 type View = { key: string; label: string; aria: string; viewBox: string; w: number; flip: boolean; silhouette: string; under: Deco[]; shapes: Shape[]; over: Deco[] }
 
 const uid = 'bm' + Math.random().toString(36).slice(2, 8)
-const cls = computed<'car' | 'van' | 'coach'>(() => (props.vehicleClass === 'coach' ? 'coach' : props.vehicleClass === 'van' ? 'van' : 'car'))
-const L = computed(() => ({ car: 220, van: 250, coach: 300 })[cls.value])
+// Sprint 33 — every VehicleBodyType maps to one of five drawings (motorcycle and truck use the nearest shape until they get their own)
+const DRAWING: Record<string, 'car' | 'suv' | 'van' | 'pickup' | 'coach'> = { car: 'car', suv: 'suv', van: 'van', pickup: 'pickup', coach: 'coach', truck: 'van', motorcycle: 'car', other: 'car' }
+const cls = computed<'car' | 'suv' | 'van' | 'pickup' | 'coach'>(() => DRAWING[String(props.vehicleClass ?? 'car')] ?? 'car')
+const L = computed(() => ({ car: 220, suv: 230, van: 250, pickup: 260, coach: 300 })[cls.value])
 
 // ---- path helpers
 const rp = (x: number, y: number, w: number, h: number, r = 0) =>
@@ -43,22 +46,33 @@ const wheelDeco = (cx: number, cy: number, r: number): Deco[] => [
   { d: cp(cx, cy, r * 0.16), fill: C.glassLine },
 ]
 
+/** Per-class numbers shared by the views */
+type K = 'car' | 'suv' | 'van' | 'pickup' | 'coach'
+const N = {
+  // top view
+  nr: { car: 26, suv: 22, van: 18, pickup: 18, coach: 8 }, tr: { car: 30, suv: 18, van: 9, pickup: 6, coach: 8 },
+  f: { car: 20, suv: 20, van: 16, pickup: 16, coach: 12 }, a: { car: 58, suv: 52, van: 34, pickup: 46, coach: 16 },
+  ws: { car: 26, suv: 24, van: 22, pickup: 22, coach: 14 }, r: { car: 42, suv: 34, van: 10, pickup: 86, coach: 12 }, rs: { car: 22, suv: 18, van: 8, pickup: 6, coach: 8 },
+  // side view
+  sa: { car: 64, suv: 58, van: 42, pickup: 52, coach: 16 }, sr: { car: 44, suv: 32, van: 14, pickup: 90, coach: 16 },
+  fw: { car: 42, suv: 44, van: 40, pickup: 44, coach: 52 }, rwOff: { car: 46, suv: 46, van: 56, pickup: 48, coach: 64 }, wr: { car: 15, suv: 17, van: 15, pickup: 17, coach: 15 },
+} as const
+
 /** Top view — front on the left, the vehicle's left side at the top of the drawing */
 const top = computed<View>(() => {
-  const l = L.value, k = cls.value
-  const nr = { car: 26, van: 18, coach: 8 }[k], tr = { car: 30, van: 9, coach: 8 }[k]
-  const f = { car: 20, van: 16, coach: 12 }[k], a = { car: 58, van: 34, coach: 16 }[k], ws = { car: 26, van: 22, coach: 14 }[k]
-  const r = { car: 42, van: 10, coach: 12 }[k], rs = { car: 22, van: 8, coach: 8 }[k]
+  const l = L.value, k: K = cls.value
+  const nr = N.nr[k], tr = N.tr[k], f = N.f[k], a = N.a[k], ws = N.ws[k], r = N.r[k], rs = N.rs[k]
   const sil = `M${nr},4L${l - tr},4Q${l},4 ${l},${4 + tr}L${l},${106 - tr}Q${l},106 ${l - tr},106L${nr},106Q0,106 0,${106 - nr}L0,${4 + nr}Q0,4 ${nr},4Z`
   const x1 = f + a, x2 = x1 + ws, x4 = l - f - r, x3 = x4 - rs, doorsFrom = x1, doorsTo = x4, dm = Math.round((doorsFrom + doorsTo) / 2)
-  const fw = { car: 46, van: 44, coach: 54 }[k], rw = { car: l - 50, van: l - 58, coach: l - 66 }[k]
+  const fw = N.fw[k] + 4, rw = l - N.rwOff[k] - 4
+  const bed = k === 'pickup'
   const shapes: Shape[] = [
     rect(Z.FRONT_BUMPER, 0, 4, f, 102),
     rect(Z.BONNET, f, 22, a, 66, { label: k === 'coach' ? '' : 'Bonnet' }),
     rect(Z.WINDSCREEN, x1, 22, ws, 66, { kind: 'glass' }),
     rect(Z.ROOF, x2, 22, x3 - x2, 66, { label: 'Roof' }),
     rect(Z.REAR_SCREEN, x3, 22, rs, 66, { kind: 'glass' }),
-    rect(Z.BOOT, x4, 22, r, 66, { label: k === 'car' ? 'Boot' : '' }),
+    rect(Z.BOOT, x4, 22, r, 66, { label: k === 'car' || k === 'suv' ? 'Boot' : bed ? 'Load bed' : '' }),
     rect(Z.REAR_BUMPER, l - f, 4, f, 102),
     rect(Z.FRONT_LEFT_WING, f, 4, a, 18, { cy: 14 }),
     rect(Z.FRONT_RIGHT_WING, f, 88, a, 18, { cy: 97 }),
@@ -78,8 +92,12 @@ const top = computed<View>(() => {
         // headlights wrap the front corners, tail lights the rear
         { d: `M3,${nr - 4}L${nr - 4},7L${nr + 10},9L10,${nr + 8}Z`, fill: C.lightF, stroke: C.glassLine, sw: 0.6 },
         { d: `M3,${114 - nr}L${nr - 4},103L${nr + 10},101L10,${102 - nr}Z`, fill: C.lightF, stroke: C.glassLine, sw: 0.6 },
-        { d: `M${l - 3},${tr - 4}L${l - tr + 4},7L${l - tr - 10},9L${l - 10},${tr + 8}Z`, fill: C.lightR, stroke: C.glassLine, sw: 0.6 },
-        { d: `M${l - 3},${114 - tr}L${l - tr + 4},103L${l - tr - 10},101L${l - 10},${102 - tr}Z`, fill: C.lightR, stroke: C.glassLine, sw: 0.6 },
+        ...(bed
+          ? [{ d: rp(l - 9, 8, 6, 20, 2), fill: C.lightR, stroke: C.glassLine, sw: 0.6 }, { d: rp(l - 9, 82, 6, 20, 2), fill: C.lightR, stroke: C.glassLine, sw: 0.6 }]
+          : [
+              { d: `M${l - 3},${tr - 4}L${l - tr + 4},7L${l - tr - 10},9L${l - 10},${tr + 8}Z`, fill: C.lightR, stroke: C.glassLine, sw: 0.6 },
+              { d: `M${l - 3},${114 - tr}L${l - tr + 4},103L${l - tr - 10},101L${l - 10},${102 - tr}Z`, fill: C.lightR, stroke: C.glassLine, sw: 0.6 },
+            ]),
         // bonnet shut lines and grille
         { d: `M${f + 4},26Q${f + a / 2},23 ${x1 - 3},25`, stroke: C.seam, sw: 0.7 },
         { d: `M${f + 4},84Q${f + a / 2},87 ${x1 - 3},85`, stroke: C.seam, sw: 0.7 },
@@ -88,36 +106,43 @@ const top = computed<View>(() => {
         { d: `M${x1 + 2},24Q${x1 - 4},55 ${x1 + 2},86`, stroke: C.glassLine, sw: 0.7 },
         { d: `M${x4 - 2},24Q${x4 + 4},55 ${x4 - 2},86`, stroke: C.glassLine, sw: 0.7 },
         { d: `M${x2 + 2},24Q${x2 - 4},55 ${x2 + 2},86`, stroke: C.glassLine, sw: 0.7 },
-        // roof rails
-        { d: `M${x2 + 6},25L${x3 - 6},25`, stroke: C.seam, sw: 0.7 },
-        { d: `M${x2 + 6},85L${x3 - 6},85`, stroke: C.seam, sw: 0.7 },
+        // roof rails, or the open bed with its rim and tailgate
+        ...(bed
+          ? [{ d: rp(x4 + 6, 26, r - 12, 58, 2), fill: '#e2e8f0', stroke: C.seam, sw: 0.8 }, { d: `M${l - f - 2},26L${l - f - 2},84`, stroke: C.outline, sw: 1 }]
+          : [{ d: `M${x2 + 6},25L${x3 - 6},25`, stroke: C.seam, sw: 0.7 }, { d: `M${x2 + 6},85L${x3 - 6},85`, stroke: C.seam, sw: 0.7 }]),
       ]
   return { key: 'top', label: 'Top', aria: 'Vehicle from above', viewBox: `-2 -10 ${l + 4} 130`, w: l, flip: false, silhouette: sil, under, shapes, over }
 })
 
 /** Side view (left side, front on the left); the right side is the same drawing flipped */
 const side = (which: 'left' | 'right') => computed<View>(() => {
-  const l = L.value, k = cls.value, isL = which === 'left'
-  const a = { car: 64, van: 42, coach: 16 }[k], r = { car: 44, van: 14, coach: 16 }[k], mid = l - a - r, md = Math.round(mid / 2)
-  const fw = { car: 42, van: 40, coach: 52 }[k], rw = { car: l - 46, van: l - 56, coach: l - 64 }[k], WR = 15
-  const c = l - r - 10
+  const l = L.value, k: K = cls.value, isL = which === 'left'
+  const a = N.sa[k], r = N.sr[k], mid = l - a - r, md = Math.round(mid / 2)
+  const fw = N.fw[k], rw = l - N.rwOff[k], WR = N.wr[k]
+  const c = l - r - 10, bedTop = 30
   const sil = k === 'car'
     ? `M0,52C0,44 4,40 14,38L${a},32L${a + 30},12Q${a + 40},8 ${a + 56},8L${c},8Q${c + 12},8 ${c + 30},24L${l - 10},28Q${l - 2},30 ${l},40L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
-    : k === 'van'
-      ? `M0,50C0,42 4,38 14,36L${a},34L${a + 22},10Q${a + 30},6 ${a + 42},6L${l - 8},6Q${l},6 ${l},14L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
-      : `M0,60Q0,8 12,6L${l - 10},6Q${l},6 ${l},16L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
+    : k === 'suv'
+      ? `M0,50C0,42 4,38 14,36L${a},30L${a + 26},10Q${a + 34},6 ${a + 46},6L${l - 18},6Q${l - 6},6 ${l - 4},14L${l},36L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
+      : k === 'van'
+        ? `M0,50C0,42 4,38 14,36L${a},34L${a + 22},10Q${a + 30},6 ${a + 42},6L${l - 8},6Q${l},6 ${l},14L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
+        : k === 'pickup'
+          ? `M0,50C0,42 4,38 14,36L${a},34L${a + 22},10Q${a + 30},6 ${a + 42},6L${a + mid - 2},6Q${a + mid},6 ${a + mid},8L${a + mid},${bedTop}L${l - 4},${bedTop}Q${l},${bedTop} ${l},${bedTop + 6}L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
+          : `M0,60Q0,8 12,6L${l - 10},6Q${l},6 ${l},16L${l},66Q${l},74 ${l - 8},74L8,74Q0,74 0,66Z`
   const z = {
     fw: isL ? Z.FRONT_LEFT_WING : Z.FRONT_RIGHT_WING, rw: isL ? Z.REAR_LEFT_WING : Z.REAR_RIGHT_WING,
     fd: isL ? Z.FRONT_LEFT_DOOR : Z.FRONT_RIGHT_DOOR, rd: isL ? Z.REAR_LEFT_DOOR : Z.REAR_RIGHT_DOOR,
     fwh: isL ? Z.FRONT_LEFT_WHEEL : Z.FRONT_RIGHT_WHEEL, rwh: isL ? Z.REAR_LEFT_WHEEL : Z.REAR_RIGHT_WHEEL,
     sill: isL ? Z.LEFT_SILL : Z.RIGHT_SILL, mirror: isL ? Z.LEFT_MIRROR : Z.RIGHT_MIRROR,
   }
+  const hasBonnet = k !== 'coach'
   const shapes: Shape[] = [
-    ...(k === 'car' ? [rect(Z.BONNET, 12, 0, a - 12, 44, { cy: 38 }), rect(Z.BOOT, c + 24, 0, l - c - 26, 44, { cy: 34 })] : k === 'van' ? [rect(Z.BONNET, 12, 0, a - 12, 42, { cy: 38 })] : []),
+    ...(hasBonnet ? [rect(Z.BONNET, 12, 0, a - 12, k === 'car' ? 44 : 42, { cy: 38 })] : []),
+    ...(k === 'car' || k === 'suv' ? [rect(Z.BOOT, c + 24, 0, l - c - 26, 44, { cy: k === 'car' ? 34 : 30 })] : []),
     rect(z.fw, 0, k === 'coach' ? 0 : 42, a + 2, k === 'coach' ? 66 : 24, { cy: k === 'coach' ? 52 : 55 }),
     rect(z.fd, a + 2, 0, md - 2, 66, { cy: 46, label: 'Door' }),
     rect(z.rd, a + md, 0, mid - md, 66, { cy: 46, label: 'Door' }),
-    rect(z.rw, a + mid, 0, r, 66, { cy: 54 }),
+    rect(z.rw, a + mid, 0, r, 66, { cy: k === 'pickup' ? 50 : 54, label: k === 'pickup' ? 'Load bed' : '' }),
     rect(z.sill, a - 6, 66, mid + 12, 10, { cy: 70 }),
     rect(Z.FRONT_BUMPER, 0, 48, 14, 28, { cy: 62 }),
     rect(Z.REAR_BUMPER, l - 14, 48, 14, 28, { cy: 62 }),
@@ -135,25 +160,33 @@ const side = (which: 'left' | 'right') => computed<View>(() => {
         { d: `M${a + mid + 2},14Q${c + 8},14 ${c + 20},24L${a + mid + 2},29Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
         { d: `M${a + 2},31L${a + 29},13`, stroke: C.outline, sw: 1 },
       ]
-    : k === 'van'
+    : k === 'suv'
       ? [
-          { d: `M${a + 8},32L${a + 25},13L${a + md - 3},12L${a + md - 3},32Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
-          { d: `M${a + md + 3},12L${a + mid - 3},12L${a + mid - 3},32L${a + md + 3},32Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
-          { d: `M${a + 2},33L${a + 21},11`, stroke: C.outline, sw: 1 },
+          { d: `M${a + 8},28L${a + 30},12L${a + md - 3},12L${a + md - 3},28Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+          { d: `M${a + md + 3},12L${a + mid - 3},12L${a + mid - 3},28L${a + md + 3},28Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+          { d: `M${a + mid + 3},12L${l - 20},12Q${l - 10},12 ${l - 8},20L${l - 8},28L${a + mid + 3},28Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+          { d: `M${a + 2},29L${a + 25},11`, stroke: C.outline, sw: 1 },
         ]
-      : [
-          { d: rp(18, 12, l - 30, 26, 2), fill: C.glass, stroke: C.glassLine, sw: 0.8 },
-          ...Array.from({ length: Math.floor((l - 40) / 34) }, (_, i) => ({ d: `M${52 + i * 34},12L${52 + i * 34},38`, stroke: C.glassLine, sw: 0.8 })),
-          { d: `M3,14Q3,8 12,8L14,8L14,40L3,40Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
-        ]
+      : k === 'van' || k === 'pickup'
+        ? [
+            { d: `M${a + 8},32L${a + 25},13L${a + md - 3},12L${a + md - 3},32Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+            { d: `M${a + md + 3},12L${a + mid - 3},12L${a + mid - 3},32L${a + md + 3},32Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+            { d: `M${a + 2},33L${a + 21},11`, stroke: C.outline, sw: 1 },
+            ...(k === 'pickup' ? [{ d: `M${a + mid + 2},${bedTop + 3}L${l - 3},${bedTop + 3}`, stroke: C.seam, sw: 0.8 }, { d: `M${l - 14},${bedTop + 1}L${l - 14},64`, stroke: C.seam, sw: 0.8 }] : []),
+          ]
+        : [
+            { d: rp(18, 12, l - 30, 26, 2), fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+            ...Array.from({ length: Math.floor((l - 40) / 34) }, (_, i) => ({ d: `M${52 + i * 34},12L${52 + i * 34},38`, stroke: C.glassLine, sw: 0.8 })),
+            { d: `M3,14Q3,8 12,8L14,8L14,40L3,40Z`, fill: C.glass, stroke: C.glassLine, sw: 0.8 },
+          ]
   const over: Deco[] = [
     ...arches,
     ...windows,
     k === 'coach' ? { d: rp(2, 52, 6, 14, 2), fill: C.lightF } : { d: `M2,42L16,38.5L19,46L5,50Z`, fill: C.lightF, stroke: C.glassLine, sw: 0.6 },
-    k === 'coach' ? { d: rp(l - 8, 52, 6, 14, 2), fill: C.lightR } : { d: `M${l - 2},34L${l - 15},${k === 'car' ? 30 : 28}L${l - 15},40L${l - 2},44Z`, fill: C.lightR, stroke: C.glassLine, sw: 0.6 },
+    k === 'coach' ? { d: rp(l - 8, 52, 6, 14, 2), fill: C.lightR } : { d: `M${l - 2},${k === 'pickup' ? 36 : 34}L${l - 15},${k === 'car' ? 30 : k === 'pickup' ? 34 : 28}L${l - 15},${k === 'pickup' ? 44 : 40}L${l - 2},${k === 'pickup' ? 46 : 44}Z`, fill: C.lightR, stroke: C.glassLine, sw: 0.6 },
     { d: rp(a + md - 14, 38, 9, 3, 1.5), fill: C.seam },
     { d: rp(a + mid - 14, 38, 9, 3, 1.5), fill: C.seam },
-    ...(k === 'car' ? [{ d: `M${a + mid + 6},44a4,4 0 1 0 8,0a4,4 0 1 0 -8,0`, stroke: C.seam, sw: 0.7 }] : []), // fuel flap
+    ...(k === 'car' || k === 'suv' ? [{ d: `M${a + mid + 6},44a4,4 0 1 0 8,0a4,4 0 1 0 -8,0`, stroke: C.seam, sw: 0.7 }] : []), // fuel flap
     { d: `M${a + 2},66L${Math.min(a + mid, rw - WR - 6)},66`, stroke: C.seam, sw: 0.7 },
   ]
   return { key: which, label: isL ? 'Left side (passenger)' : 'Right side (driver)', aria: `Vehicle ${which} side`, viewBox: `-2 -2 ${l + 4} 92`, w: l, flip: !isL, silhouette: sil, under, shapes, over }
@@ -161,11 +194,13 @@ const side = (which: 'left' | 'right') => computed<View>(() => {
 
 /** Front and rear views (120 wide) */
 const end = (which: 'front' | 'rear') => computed<View>(() => {
-  const k = cls.value, isF = which === 'front', boxy = k !== 'car'
+  const k: K = cls.value, isF = which === 'front', boxy = k !== 'car'
   const sil = boxy
-    ? 'M10,4L110,4Q118,4 118,12L118,68Q118,76 110,76L10,76Q2,76 2,68L2,12Q2,4 10,4Z'
+    ? (k === 'suv' || k === 'pickup'
+        ? 'M20,4L100,4Q110,4 112,14L118,40L118,68Q118,76 110,76L10,76Q2,76 2,68L2,40L8,14Q10,4 20,4Z'
+        : 'M10,4L110,4Q118,4 118,12L118,68Q118,76 110,76L10,76Q2,76 2,68L2,12Q2,4 10,4Z')
     : 'M32,4Q60,0 88,4L104,34Q118,38 118,48L118,68Q118,76 110,76L10,76Q2,76 2,68L2,48Q2,38 16,34Z'
-  const glassD = boxy ? 'M12,32L14,9L106,9L108,32Z' : 'M22,34L34,9L86,9L98,34Z'
+  const glassD = boxy ? (k === 'suv' || k === 'pickup' ? 'M16,32L22,9L98,9L104,32Z' : 'M12,32L14,9L106,9L108,32Z') : 'M22,34L34,9L86,9L98,34Z'
   const shapes: Shape[] = isF
     ? [
         rect(Z.ROOF, 0, 0, 120, 9, { cy: 5 }),
@@ -180,7 +215,7 @@ const end = (which: 'front' | 'rear') => computed<View>(() => {
       ]
     : [
         rect(Z.ROOF, 0, 0, 120, 9, { cy: 5 }),
-        { zone: Z.REAR_SCREEN, d: glassD, cx: 60, cy: 22, kind: 'glass', clip: true },
+        { zone: Z.REAR_SCREEN, d: k === 'pickup' ? 'M16,30L22,9L98,9L104,30Z' : glassD, cx: 60, cy: 22, kind: 'glass', clip: true },
         rect(Z.BOOT, 0, boxy ? 32 : 34, 120, boxy ? 27 : 25, { cy: 44 }),
         poly(Z.REAR_LEFT_LIGHT, [[3, 44], [30, 45], [30, 57], [5, 58]], 17, 51, { kind: 'lightR' }),
         poly(Z.REAR_RIGHT_LIGHT, [[117, 44], [90, 45], [90, 57], [115, 58]], 103, 51, { kind: 'lightR' }),
@@ -188,7 +223,8 @@ const end = (which: 'front' | 'rear') => computed<View>(() => {
         { zone: Z.RIGHT_MIRROR, d: rp(-12, boxy ? 20 : 28, 13, 9, 2), cx: -5.5, cy: boxy ? 24.5 : 32.5, kind: 'body', clip: false },
         { zone: Z.LEFT_MIRROR, d: rp(119, boxy ? 20 : 28, 13, 9, 2), cx: 125.5, cy: boxy ? 24.5 : 32.5, kind: 'body', clip: false },
       ]
-  const under: Deco[] = [{ d: rp(10, 62, 24, 20, 3), fill: C.tyre }, { d: rp(86, 62, 24, 20, 3), fill: C.tyre }]
+  const big = k === 'suv' || k === 'pickup'
+  const under: Deco[] = [{ d: rp(big ? 8 : 10, 62, big ? 26 : 24, big ? 22 : 20, 3), fill: C.tyre }, { d: rp(big ? 86 : 86, 62, big ? 26 : 24, big ? 22 : 20, 3), fill: C.tyre }]
   const over: Deco[] = isF
     ? [
         { d: 'M46,50L74,50M46,53.5L74,53.5', stroke: C.glassLine, sw: 0.8 },
@@ -202,6 +238,7 @@ const end = (which: 'front' | 'rear') => computed<View>(() => {
         { d: rp(48, 10, 24, 2.2, 1), fill: '#f87171' },
         { d: rp(88, 71, 10, 3, 1), fill: C.dark },
         { d: 'M4,60L116,60', stroke: C.seam, sw: 0.7 },
+        ...(k === 'pickup' ? [{ d: 'M4,32L116,32', stroke: C.outline, sw: 1 }] : []),
       ]
   return { key: which, label: isF ? 'Front' : 'Rear', aria: `Vehicle from the ${which}`, viewBox: '-14 -2 148 86', w: 120, flip: false, silhouette: sil, under, shapes, over }
 })

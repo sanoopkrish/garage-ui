@@ -1,6 +1,6 @@
 // Auto-generated from backend constants
 // Source: src/shared/constants/module-configuration.ts
-// Generated at: 2026-12-02T14:48:57.595Z
+// Generated at: 2026-12-02T15:44:48.283Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 

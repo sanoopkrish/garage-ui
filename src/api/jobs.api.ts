@@ -81,6 +81,8 @@ export interface Job {
   vehicleId: string
   vehicleRegistration?: string
   vehicleLabel?: string
+  /** Sprint 33 — body type for the body map (null = tenant default) */
+  vehicleBodyType?: string | null
   customerNotes?: string
   internalNotes?: string
   onBehalfOf?: string

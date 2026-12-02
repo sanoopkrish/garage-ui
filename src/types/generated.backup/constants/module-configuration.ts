@@ -1,6 +1,6 @@
 // Auto-generated from backend constants
 // Source: src/shared/constants/module-configuration.ts
-// Generated at: 2026-12-02T14:48:43.722Z
+// Generated at: 2026-12-02T14:48:57.595Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 
@@ -138,6 +138,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; description?: st
   bookings:    { label: 'Bookings',    description: 'Online booking requests from the customer portal (needs CRM → Portal)' },
   customers:   { label: 'Customers',   description: 'Customer records' },
   vehicles:    { label: 'Vehicles',    description: 'Vehicle records' },
+  portal:      { label: 'Customer portal', description: 'Customers follow jobs, approve quotes, see invoices and book online' },
   technicians: { label: 'Technicians', description: 'Technician profiles' },
   inventory:   { label: 'Inventory',   description: 'Parts and stock management' },
   invoices:    { label: 'Invoices',    description: 'Invoice management' },

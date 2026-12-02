@@ -1,3 +1,4 @@
+import { VehicleBodyType } from '@/types/generated/enums/vehicle'
 import api from '@/api/client'
 import { FuelType } from '@/types/generated/enums/vehicle'
 
@@ -10,6 +11,7 @@ export interface Vehicle {
   year?: number
   colour?: string
   fuelType?: FuelType
+  bodyType?: VehicleBodyType | null
   motExpiryDate?: string
   customerId: string
   customerName?: string
@@ -26,6 +28,7 @@ export interface CreateVehicleDto {
   year?: number
   colour?: string
   fuelType?: FuelType
+  bodyType?: VehicleBodyType | null
   motExpiryDate?: string
   currentMileage?: number
 }
@@ -56,6 +59,7 @@ export async function getVehicles(params?: {
   search?: string
   customerId?: string
   fuelType?: FuelType
+  bodyType?: VehicleBodyType | null
   page?: number
   pageSize?: number
 }): Promise<PaginatedVehicles> {
@@ -117,4 +121,11 @@ export interface VehicleLookupResult {
 export async function lookupVehicleByRegistration(registration: string): Promise<VehicleLookupResult> {
   const response = await api.post(`/vehicles/lookup/${encodeURIComponent(registration)}`)
   return response.data?.data ?? response.data
+}
+
+/** Sprint 33 — body types the garage works on + the default (Settings → Portal); business-level read */
+export interface VehicleBodyTypeOption { value: string; label: string }
+export async function getVehicleBodyTypes(): Promise<{ types: VehicleBodyTypeOption[]; defaultType: string }> {
+  const r = await api.get('/vehicles/body-types')
+  return r.data?.data ?? r.data
 }

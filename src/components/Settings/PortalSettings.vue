@@ -6,6 +6,7 @@ import UiSelect from '@/components/Ui/UiSelect.vue'
 import { RotateCcw, Loader2 } from 'lucide-vue-next'
 import { DEFAULT_PORTAL_SETTINGS, getCompanySettings, updateCompanySettings, type PortalSettings } from '@/api/company.api'
 import { JobStatus } from '@/types/generated/enums/job'
+import { VehicleBodyType, VehicleBodyTypeLabels } from '@/types/generated/enums/vehicle'
 import { jobStatusLabels } from '@/utils/jobStatus'
 import { usePermissions } from '@/composables/usePermissions'
 import { ToastService } from '@/services/toast.service'
@@ -29,6 +30,15 @@ const FEATURES: { key: keyof PortalSettings['features']; label: string; descript
   { key: 'invoices', label: 'Invoices and statements', description: 'Download invoices, credit notes and certificates, trade statements, bank details with the reference, and "I\'ve paid this" which flags the invoice for Accounts.' },
   { key: 'booking', label: 'Online booking', description: 'Customers book a job: vehicle, service, description, damage on a body map, workshop or on-site, up to three preferred dates. Requests land in Workshop → Bookings.' },
 ]
+
+// Sprint 33 — body types the garage works on
+const BODY_TYPES = Object.values(VehicleBodyType).map((t) => ({ value: t as string, label: VehicleBodyTypeLabels[t] }))
+function toggleType(t: string) {
+  const i = s.vehicleTypes.indexOf(t)
+  if (i >= 0) { if (s.vehicleTypes.length > 1) s.vehicleTypes.splice(i, 1) } else s.vehicleTypes.push(t)
+  if (!s.vehicleTypes.includes(s.defaultVehicleType)) s.defaultVehicleType = s.vehicleTypes[0]
+}
+const defaultTypeOptions = computed(() => BODY_TYPES.filter((t) => s.vehicleTypes.includes(t.value)))
 
 const quotePdfOptions = [
   { value: 'auto', label: 'Automatic — attach the PDF only when quotes are not handled in the portal' },
@@ -79,6 +89,8 @@ async function load() {
       features: { ...DEFAULT_PORTAL_SETTINGS.features, ...(p?.features ?? {}) },
       statusWording: { ...DEFAULT_PORTAL_SETTINGS.statusWording, ...(p?.statusWording ?? {}) },
       booking: { ...DEFAULT_PORTAL_SETTINGS.booking, ...(p?.booking ?? {}), services: [...(p?.booking?.services ?? DEFAULT_PORTAL_SETTINGS.booking.services)] },
+      vehicleTypes: [...(p?.vehicleTypes?.length ? p.vehicleTypes : DEFAULT_PORTAL_SETTINGS.vehicleTypes)],
+      defaultVehicleType: p?.defaultVehicleType ?? DEFAULT_PORTAL_SETTINGS.defaultVehicleType,
     })
   } catch {
     ToastService.error('Failed to load portal settings')
@@ -104,6 +116,8 @@ async function save() {
         quoteSignature: s.quoteSignature,
         quoteEmailPdf: s.quoteEmailPdf,
         showBankDetails: s.showBankDetails,
+        vehicleTypes: [...s.vehicleTypes],
+        defaultVehicleType: s.vehicleTypes.includes(s.defaultVehicleType) ? s.defaultVehicleType : s.vehicleTypes[0],
         booking: { ...s.booking, leadDays: Math.max(0, Math.min(30, Number(s.booking.leadDays) || 0)), horizonDays: Math.max(7, Math.min(120, Number(s.booking.horizonDays) || 28)), services: s.booking.services.length ? s.booking.services : DEFAULT_PORTAL_SETTINGS.booking.services },
       },
     })
@@ -208,6 +222,20 @@ const inputClass = 'text-sm rounded-lg border border-slate-200 dark:border-dark-
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1">Note shown on the booking page</label>
           <textarea v-model="s.booking.note" rows="2" maxlength="500" :disabled="!canUpdate || !s.features.booking" :class="[inputClass, 'w-full']" placeholder="e.g. Please bring your locking wheel nut key." />
+        </div>
+      </div>
+
+      <!-- Sprint 33 — vehicles we work on -->
+      <div class="space-y-3">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Vehicles we work on</p>
+        <p class="text-xs text-slate-500">Body types offered on the vehicle form and when a customer adds a vehicle online. Customers cannot book a vehicle of another type online. The body map drawing follows the type.</p>
+        <div class="flex flex-wrap gap-2" data-help="settings-vehicle-types">
+          <button v-for="t in BODY_TYPES" :key="t.value" type="button" :disabled="!canUpdate" :class="['px-3 py-1.5 rounded-full text-sm border transition-colors', s.vehicleTypes.includes(t.value) ? 'bg-brand-500 text-brand-contrast border-brand-500' : 'border-slate-200 dark:border-dark-border text-slate-600 dark:text-slate-300']" @click="toggleType(t.value)">{{ t.label }}</button>
+        </div>
+        <div class="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+          <span>Default type</span>
+          <UiSelect v-model="s.defaultVehicleType" :options="defaultTypeOptions" :disabled="!canUpdate" class="w-44" />
+          <span class="text-xs text-slate-400">used for vehicles with no body type and preselected on forms</span>
         </div>
       </div>
 

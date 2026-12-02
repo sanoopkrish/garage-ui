@@ -5,6 +5,7 @@ import { Car, Search, Loader2, ChevronRight, ChevronLeft, MapPin, Wrench, Calend
 import PortalLayout from '../PortalLayout.vue'
 import VehicleBodyMap from '@/components/Vehicle/VehicleBodyMap.vue'
 import { usePortalStore } from '../portal.store'
+import { VehicleBodyType, VehicleBodyTypeLabels } from '@/types/generated/enums/vehicle'
 import { portalApi, type PortalBookingOptions, type PortalAvailabilityDay, type PortalDamageMark, type CreatePortalBooking } from '../portal.api'
 import { portalErrorMessage } from '../portal.client'
 
@@ -28,6 +29,10 @@ const lookup = ref<{ make: string | null; model: string | null; colour: string |
 const lookingUp = ref(false)
 const lookupError = ref('')
 const newVehicle = ref({ make: '', model: '', colour: '', year: '' })
+// Sprint 33 — body type of a vehicle being added; hidden when the garage works on one type only
+const newBodyType = ref('')
+const bodyTypeOptions = computed(() => (options.value?.vehicleTypes ?? []).map((t) => ({ value: t, label: VehicleBodyTypeLabels[t as VehicleBodyType] ?? t })))
+const mapClass = computed(() => selectedVehicle.value?.bodyType ?? (addingVehicle.value ? newBodyType.value : '') ?? options.value?.defaultVehicleType ?? 'car')
 
 // step 2
 const service = ref('')
@@ -50,7 +55,7 @@ const done = ref<{ id: string; bookingNumber: string } | null>(null)
 
 const selectedVehicle = computed(() => options.value?.vehicles.find((v) => v.id === vehicleId.value) ?? null)
 const vehicleLabel = computed(() => selectedVehicle.value ? `${selectedVehicle.value.registration}${selectedVehicle.value.make ? ` · ${selectedVehicle.value.make} ${selectedVehicle.value.model ?? ''}` : ''}` : addingVehicle.value && reg.value ? `${reg.value.toUpperCase()}${newVehicle.value.make ? ` · ${newVehicle.value.make} ${newVehicle.value.model}` : ''}` : '')
-const step1Ok = computed(() => !!vehicleId.value || (addingVehicle.value && reg.value.trim().length >= 2))
+const step1Ok = computed(() => (!!vehicleId.value && selectedVehicle.value?.supported !== false) || (addingVehicle.value && reg.value.trim().length >= 2))
 const step2Ok = computed(() => !!service.value && description.value.trim().length >= 3)
 const step3Ok = computed(() => !onSite.value || (address.value.street.trim() && address.value.city.trim() && address.value.postcode.trim()))
 const step4Ok = computed(() => dates.value.length > 0 && (!options.value?.poRequired || poNumber.value.trim().length > 0))
@@ -113,7 +118,7 @@ async function submit() {
     photos: photos.value.map((p) => ({ fileName: p.fileName, contentType: p.contentType, data: p.data })),
   }
   if (vehicleId.value) body.vehicleId = vehicleId.value
-  else body.newVehicle = { registration: reg.value.trim().toUpperCase(), make: newVehicle.value.make || null, model: newVehicle.value.model || null, colour: newVehicle.value.colour || null, year: newVehicle.value.year ? Number(newVehicle.value.year) : null }
+  else body.newVehicle = { registration: reg.value.trim().toUpperCase(), make: newVehicle.value.make || null, model: newVehicle.value.model || null, colour: newVehicle.value.colour || null, year: newVehicle.value.year ? Number(newVehicle.value.year) : null, bodyType: newBodyType.value || null }
   try {
     const b = await portalApi.createBooking(body)
     done.value = { id: b.id, bookingNumber: b.bookingNumber }
@@ -128,6 +133,7 @@ async function submit() {
 onMounted(async () => {
   try {
     options.value = await portalApi.bookingOptions()
+    newBodyType.value = options.value?.defaultVehicleType ?? 'car'
     if (options.value.vehicles.length === 1) vehicleId.value = options.value.vehicles[0].id
     if (!options.value.vehicles.length) addingVehicle.value = true
     availability.value = (await portalApi.bookingAvailability()).days
@@ -170,9 +176,10 @@ onMounted(async () => {
         <section v-if="step === 1" class="card space-y-3">
           <h2 class="font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-2"><Car class="w-5 h-5 text-brand-500" /> Which vehicle?</h2>
           <div v-if="options.vehicles.length" class="space-y-2">
-            <button v-for="v in options.vehicles" :key="v.id" type="button" :class="['w-full text-left rounded-xl border px-4 py-3 flex items-center gap-3', vehicleId === v.id && !addingVehicle ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/10' : 'border-slate-200 dark:border-dark-border']" @click="vehicleId = v.id; addingVehicle = false">
+            <button v-for="v in options.vehicles" :key="v.id" type="button" :disabled="!v.supported" :class="['w-full text-left rounded-xl border px-4 py-3 flex items-center gap-3 flex-wrap', !v.supported ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-dark-border' : vehicleId === v.id && !addingVehicle ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/10' : 'border-slate-200 dark:border-dark-border']" @click="vehicleId = v.id; addingVehicle = false">
               <span class="font-mono font-semibold text-slate-800 dark:text-slate-100">{{ v.registration }}</span>
               <span class="text-sm text-slate-500">{{ [v.make, v.model, v.colour].filter(Boolean).join(' · ') }}</span>
+              <span v-if="!v.supported" class="basis-full text-xs text-amber-700">We don't take {{ VehicleBodyTypeLabels[v.bodyType as VehicleBodyType] ?? 'this type of vehicle' }} bookings online — please call us.</span>
             </button>
           </div>
           <button type="button" :class="['w-full text-left rounded-xl border px-4 py-3 text-sm', addingVehicle ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/10' : 'border-dashed border-slate-300 dark:border-dark-border text-slate-500']" @click="addingVehicle = true; vehicleId = ''">+ A different vehicle</button>
@@ -188,6 +195,9 @@ onMounted(async () => {
               <input v-model="newVehicle.colour" type="text" placeholder="Colour" class="text-sm rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2 text-slate-800 dark:text-slate-100" />
               <input v-model="newVehicle.year" type="number" placeholder="Year" class="text-sm rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2 text-slate-800 dark:text-slate-100" />
             </div>
+            <div v-if="bodyTypeOptions.length > 1" class="flex flex-wrap gap-2" data-help="portal-book-body-type">
+              <button v-for="t in bodyTypeOptions" :key="t.value" type="button" :class="['px-3 py-1.5 rounded-full text-sm border', newBodyType === t.value ? 'bg-brand-500 text-brand-contrast border-brand-500' : 'border-slate-200 dark:border-dark-border text-slate-700 dark:text-slate-200']" @click="newBodyType = t.value">{{ t.label }}</button>
+            </div>
           </div>
         </section>
 
@@ -200,7 +210,7 @@ onMounted(async () => {
           <textarea v-model="description" rows="3" maxlength="2000" placeholder="Tell us what's happening — warning lights, noises, when it started…" class="w-full text-sm rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-300" />
           <div>
             <p class="text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Any damage? <span class="font-normal text-slate-400">Tap the panel to mark it (optional)</span></p>
-            <VehicleBodyMap v-model="marks" compact />
+            <VehicleBodyMap v-model="marks" :vehicle-class="mapClass" compact />
           </div>
           <div>
             <p class="text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Photos <span class="font-normal text-slate-400">(up to 3, optional)</span></p>

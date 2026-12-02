@@ -15,6 +15,7 @@ import { lookupVehicleByRegistration } from '@/api/vehicles.api'
 import { useCrudPermissions } from '@/composables/usePermissions'
 import { ToastService } from '@/services/toast.service'
 import { FuelType } from '@/types/generated/enums/vehicle'
+import { useVehicleTypes } from '@/composables/useVehicleTypes'
 import type { Vehicle, CreateVehicleDto } from '@/api/vehicles.api'
 import { showConfirmDialog } from '@/utils/alert'
 
@@ -40,6 +41,8 @@ const fuelBadge: Record<FuelType, string> = {
 }
 
 const fuelOptions = Object.values(FuelType).map((f) => ({ value: f, label: fuelLabels[f] }))
+// Sprint 33 — body types this garage works on (Settings → Portal)
+const { types: bodyTypeOptions, defaultType: defaultBodyType } = useVehicleTypes()
 
 // ── Search ────────────────────────────────────────────────────────────────────
 const searchQuery = ref('')
@@ -88,6 +91,7 @@ const form = reactive({
   year: '',
   colour: '',
   fuelType: '' as '' | FuelType,
+  bodyType: '' as string,
   motExpiryDate: '',
   currentMileage: '',
 })
@@ -103,6 +107,7 @@ function resetForm() {
   form.year = ''
   form.colour = ''
   form.fuelType = ''
+  form.bodyType = bodyTypeOptions.value.length === 1 ? bodyTypeOptions.value[0].value : defaultBodyType.value
   form.motExpiryDate = ''
   form.currentMileage = ''
   formErrors.customerId = ''
@@ -127,6 +132,7 @@ function openEditModal(vehicle: Vehicle) {
   form.year = vehicle.year != null ? String(vehicle.year) : ''
   form.colour = vehicle.colour ?? ''
   form.fuelType = vehicle.fuelType ?? ''
+  form.bodyType = vehicle.bodyType ?? ''
   form.motExpiryDate = vehicle.motExpiryDate ?? ''
   showModal.value = true
   if (customerOptions.value.length === 0) loadCustomerOptions()
@@ -173,6 +179,7 @@ function buildDto(): CreateVehicleDto {
     year: form.year !== '' ? Number(form.year) : undefined,
     colour: form.colour.trim() || undefined,
     fuelType: form.fuelType || undefined,
+    bodyType: (form.bodyType || null) as any,
     motExpiryDate: form.motExpiryDate || undefined,
     currentMileage: form.currentMileage !== '' ? Number(form.currentMileage) : undefined,
   }
@@ -349,6 +356,7 @@ onMounted(() => {
         </div>
         <div class="grid grid-cols-2 gap-4">
           <UiSelect v-model="form.fuelType" label="Fuel Type" :options="fuelOptions" />
+          <UiSelect v-if="bodyTypeOptions.length > 1" v-model="form.bodyType" label="Body type" :options="bodyTypeOptions" placeholder="Not set (uses the default)" />
           <UiInput v-model="form.vin" label="VIN" placeholder="Optional" />
         </div>
         <div class="grid grid-cols-2 gap-4">

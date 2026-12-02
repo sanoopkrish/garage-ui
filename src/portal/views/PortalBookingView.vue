@@ -86,7 +86,7 @@ onMounted(async () => {
           <p v-if="b.poNumber" class="text-slate-500">PO {{ b.poNumber }}</p>
           <div v-if="b.damageMarks.length" class="pt-1">
             <p class="text-xs text-slate-400 mb-1">Damage you marked</p>
-            <VehicleBodyMap :model-value="b.damageMarks" readonly compact />
+            <VehicleBodyMap :model-value="b.damageMarks" :vehicle-class="b.vehicle?.bodyType" readonly compact />
           </div>
         </section>
 

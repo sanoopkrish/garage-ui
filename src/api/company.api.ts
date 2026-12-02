@@ -149,6 +149,9 @@ export interface PortalSettings {
   showBankDetails: boolean
   /** Sprint 31 */
   booking: { leadDays: number; horizonDays: number; showAvailability: boolean; services: string[]; onSiteAllowed: boolean; note: string }
+  /** Sprint 33 — body types the garage works on + the drawing/default for vehicles with no type */
+  vehicleTypes: string[]
+  defaultVehicleType: string
 }
 
 export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
@@ -170,6 +173,8 @@ export const DEFAULT_PORTAL_SETTINGS: PortalSettings = {
   quoteEmailPdf: 'auto',
   showBankDetails: true,
   booking: { leadDays: 2, horizonDays: 28, showAvailability: true, services: ['ADAS calibration', 'Diagnostics', 'Coding / programming', 'Pre-scan', 'Post-scan', 'Repair', 'Other'], onSiteAllowed: true, note: '' },
+  vehicleTypes: ['car', 'suv', 'van', 'pickup', 'motorcycle', 'coach', 'truck', 'other'],
+  defaultVehicleType: 'car',
 }
 
 export interface CompanySettings {

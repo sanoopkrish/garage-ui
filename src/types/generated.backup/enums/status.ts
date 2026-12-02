@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/status.enum.ts
-// Generated at: 2026-12-02T14:48:43.704Z
+// Generated at: 2026-12-02T14:48:57.591Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum Status {

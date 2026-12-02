@@ -221,7 +221,7 @@ onMounted(async () => {
 
         <div v-if="selected.damageMarks.length">
           <p class="text-xs text-slate-400 mb-1">Damage the customer marked</p>
-          <VehicleBodyMap :model-value="selected.damageMarks" readonly />
+          <VehicleBodyMap :model-value="selected.damageMarks" :vehicle-class="selected.vehicle?.bodyType" readonly />
         </div>
 
         <div v-if="selected.photos.length">

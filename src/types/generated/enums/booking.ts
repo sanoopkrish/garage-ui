@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/booking.enum.ts
-// Generated at: 2026-12-02T14:48:57.594Z
+// Generated at: 2026-12-02T15:44:48.282Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum BookingStatus {
@@ -108,18 +108,4 @@ export const DamageZoneLabels: Record<DamageZone, string> = {
 };
 
 export const DamageZoneValues = Object.values(DamageZone);
-
-export enum VehicleClass {
-  CAR = 'car',
-  VAN = 'van',
-  COACH = 'coach',
-}
-
-export const VehicleClassLabels: Record<VehicleClass, string> = {
-  [VehicleClass.CAR]: 'car',
-  [VehicleClass.VAN]: 'van',
-  [VehicleClass.COACH]: 'coach',
-};
-
-export const VehicleClassValues = Object.values(VehicleClass);
 

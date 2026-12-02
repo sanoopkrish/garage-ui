@@ -17,6 +17,7 @@ import JobChecklistCard from '@/components/Jobs/JobChecklistCard.vue'
 import JobAttachmentsCard from '@/components/Jobs/JobAttachmentsCard.vue'
 import JobNotesCard from '@/components/Jobs/JobNotesCard.vue'
 import VehicleBodyMap from '@/components/Vehicle/VehicleBodyMap.vue'
+import { useVehicleTypes } from '@/composables/useVehicleTypes'
 import { getBookingForJob, type BookingForJob } from '@/api/bookings.api'
 import AiRewriteButton from '@/components/Ui/AiRewriteButton.vue'
 import { draftDamageNotes } from '@/api/ai.api'
@@ -33,6 +34,7 @@ import { jobStatusLabels, jobStatusBadgeVariant } from '@/utils/jobStatus'
 import type { Job } from '@/api/jobs.api'
 
 const route = useRoute()
+const { classFor } = useVehicleTypes() // Sprint 33 — body map drawing per vehicle body type
 // Sprint 32 — set by the Invoices card; Work to invoice is only shown until the job has an invoice
 // null = not known yet (avoids the card flashing up on a job that is already invoiced)
 const jobInvoiced = ref<boolean | null>(null)
@@ -483,7 +485,7 @@ onMounted(load)
           <p class="text-sm text-slate-600 dark:text-slate-300">{{ booking.service }}<template v-if="booking.contactName"> · booked by {{ booking.contactName }}</template><template v-if="booking.poNumber"> · PO {{ booking.poNumber }}</template></p>
           <div v-if="booking.damageMarks.length" class="mt-2">
             <p class="text-xs text-slate-400 mb-1">Damage the customer marked ({{ booking.damageMarks.length }})</p>
-            <VehicleBodyMap :model-value="booking.damageMarks" readonly compact />
+            <VehicleBodyMap :model-value="booking.damageMarks" :vehicle-class="classFor(job?.vehicleBodyType)" readonly compact />
           </div>
         </div>
 
@@ -499,7 +501,7 @@ onMounted(load)
             <div class="flex justify-between"><span class="text-slate-400">Checked in</span><span class="text-slate-700 dark:text-slate-200">{{ formatDate(job.checkin.checkedInAt, true) }}</span></div>
             <div v-if="job.checkin.damageMarks?.length" class="pt-1">
               <p class="text-xs text-slate-400 mb-1">Damage marked at check-in</p>
-              <VehicleBodyMap :model-value="job.checkin.damageMarks" readonly compact />
+              <VehicleBodyMap :model-value="job.checkin.damageMarks" :vehicle-class="classFor(job.vehicleBodyType)" readonly compact />
             </div>
             <div v-if="job.checkin.bodyworkNotes" class="pt-1">
               <p class="text-xs text-slate-400 mb-0.5">Bodywork / damage</p>
@@ -682,7 +684,7 @@ onMounted(load)
         </div>
         <div>
           <label class="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">Body map <span class="font-normal text-slate-400">— tap a panel to mark damage</span></label>
-          <VehicleBodyMap v-model="checkinForm.damageMarks" compact />
+          <VehicleBodyMap v-model="checkinForm.damageMarks" :vehicle-class="classFor(job?.vehicleBodyType)" compact />
           <p v-if="booking?.damageMarks?.length" class="text-xs text-slate-400 mt-1">Pre-filled from online booking {{ booking.bookingNumber }} — check it against the vehicle.</p>
         </div>
         <div>

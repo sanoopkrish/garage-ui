@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/attachment.enum.ts
-// Generated at: 2026-12-02T14:48:57.594Z
+// Generated at: 2026-12-02T15:44:48.282Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum AttachmentEntityType {

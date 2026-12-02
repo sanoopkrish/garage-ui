@@ -168,7 +168,10 @@ export interface PortalBookingOptions {
   horizonDays: number
   note: string
   poRequired: boolean
-  vehicles: { id: string; registration: string; make: string | null; model: string | null; colour: string | null }[]
+  vehicles: { id: string; registration: string; make: string | null; model: string | null; colour: string | null; bodyType: string | null; supported: boolean }[]
+  /** Sprint 33 */
+  vehicleTypes: string[]
+  defaultVehicleType: string
   workshopName: string
 }
 export interface PortalAvailabilityDay { date: string; available: boolean; reason?: 'past' | 'lead' | 'non_working' | 'full' | 'beyond' }
@@ -189,14 +192,14 @@ export interface PortalBooking {
   declineReason: string | null
   acceptedDate: string | null
   poNumber: string | null
-  vehicle: { id: string | null; registration: string; make: string | null; model: string | null } | null
+  vehicle: { id: string | null; registration: string; make: string | null; model: string | null; bodyType?: string | null } | null
   job: { id: string; jobNumber: string; status: string } | null
   createdAt: string
   decidedAt: string | null
 }
 export interface CreatePortalBooking {
   vehicleId?: string
-  newVehicle?: { registration: string; make?: string | null; model?: string | null; colour?: string | null; year?: number | null }
+  newVehicle?: { registration: string; make?: string | null; model?: string | null; colour?: string | null; year?: number | null; bodyType?: string | null }
   service: string
   description: string
   damageMarks?: PortalDamageMark[]
