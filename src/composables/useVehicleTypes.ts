@@ -2,12 +2,25 @@ import { computed, onMounted, ref } from 'vue'
 import { getVehicleBodyTypes, type VehicleBodyTypeOption } from '@/api/vehicles.api'
 
 /**
- * Sprint 33 — the body types this garage works on (Settings → Portal → Vehicles we work on) and the
+ * The body types this garage works on (Settings → Portal → Vehicles we work on) and the
  * default one. Read through the business-level vehicles endpoint, so no admin permission is needed.
  * Cached for the session; falls back to "car only" until it has loaded.
  */
-let cache: { types: VehicleBodyTypeOption[]; defaultType: string } | null = null
-let inflight: Promise<void> | null = null
+interface VehicleTypesCache { types: VehicleBodyTypeOption[]; defaultType: string }
+
+let cache: VehicleTypesCache | null = null
+let inflight: Promise<VehicleTypesCache | null> | null = null
+
+function fetchTypes(): Promise<VehicleTypesCache | null> {
+  if (cache) return Promise.resolve(cache)
+  if (!inflight) {
+    inflight = getVehicleBodyTypes()
+      .then((r): VehicleTypesCache | null => { cache = { types: r.types, defaultType: r.defaultType }; return cache })
+      .catch(() => null)
+      .finally(() => { inflight = null })
+  }
+  return inflight
+}
 
 export function useVehicleTypes() {
   const types = ref<VehicleBodyTypeOption[]>(cache?.types ?? [{ value: 'car', label: 'Car' }])
@@ -15,12 +28,8 @@ export function useVehicleTypes() {
   const loaded = ref(!!cache)
 
   async function load() {
-    if (cache) { types.value = cache.types; defaultType.value = cache.defaultType; loaded.value = true; return }
-    if (!inflight) {
-      inflight = getVehicleBodyTypes().then((r) => { cache = { types: r.types, defaultType: r.defaultType } }).catch(() => undefined).finally(() => { inflight = null })
-    }
-    await inflight
-    if (cache) { types.value = cache.types; defaultType.value = cache.defaultType }
+    const result = await fetchTypes()
+    if (result) { types.value = result.types; defaultType.value = result.defaultType }
     loaded.value = true
   }
   onMounted(load)
