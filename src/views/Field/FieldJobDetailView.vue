@@ -63,7 +63,7 @@ function transitionLabel(status: JobStatus): string {
 /** Sprint 26 — on-site jobs navigate to the site address; workshop jobs fall back to the customer's address */
 const isOnSite = computed(() => job.value?.workLocation === WorkLocation.ON_SITE)
 const mapsUrl = computed(() => {
-  if (isOnSite.value && job.value?.siteAddress) return navigateUrl(job.value.siteAddress)
+  if (isOnSite.value && job.value?.siteAddress) return navigateUrl(job.value.siteAddress, { lat: job.value.siteLat, lng: job.value.siteLng })
   return navigateUrl(customer.value?.billingAddress ?? null)
 })
 

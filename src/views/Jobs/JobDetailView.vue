@@ -24,7 +24,7 @@ import { draftDamageNotes } from '@/api/ai.api'
 import { AIFeatureType, useAiFeatures } from '@/composables/useAiFeatures'
 import JobDiagnosticsCard from '@/components/Jobs/JobDiagnosticsCard.vue'
 import JobPartsCard from '@/components/Jobs/JobPartsCard.vue'
-import { createRework, handOverJob } from '@/api/jobs.api'
+import { createRework, handOverJob, navigateUrl as buildNavigateUrl } from '@/api/jobs.api'
 import { showTextareaDialog } from '@/utils/alert'
 import { useJobsStore } from '@/stores/jobs.store'
 import { useCrudPermissions, usePermissions } from '@/composables/usePermissions'
@@ -180,10 +180,8 @@ const quoteToggling = ref(false)
 
 /** Google Maps directions link — opens the native maps app on a phone */
 const navigateUrl = computed(() => {
-  const a = job.value?.siteAddress
-  if (!a) return null
-  const q = [a.street, a.city, a.postcode].filter(Boolean).join(', ')
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`
+  if (!job.value?.siteAddress) return null
+  return buildNavigateUrl(job.value.siteAddress, { lat: job.value.siteLat, lng: job.value.siteLng })
 })
 
 async function toggleQuoteRequired() {

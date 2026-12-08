@@ -162,8 +162,8 @@ onMounted(load)
                 <span v-else-if="section.key === 'today' && visitToday(job)?.status === VisitStatus.IN_PROGRESS" class="text-sky-600 font-medium">on site</span>
                 <span v-else-if="section.key === 'upcoming' && upcomingByJob.get(job.id)">{{ formatDay(upcomingByJob.get(job.id)!.visitDate) }}</span>
                 <a
-                  v-if="job.workLocation === WorkLocation.ON_SITE && navigateUrl(job.siteAddress)"
-                  :href="navigateUrl(job.siteAddress) ?? '#'"
+                  v-if="job.workLocation === WorkLocation.ON_SITE && navigateUrl(job.siteAddress, { lat: job.siteLat, lng: job.siteLng })"
+                  :href="navigateUrl(job.siteAddress, { lat: job.siteLat, lng: job.siteLng }) ?? '#'"
                   target="_blank"
                   rel="noopener"
                   @click.stop

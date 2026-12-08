@@ -93,7 +93,7 @@ onMounted(load)
               <p v-if="stop.legKm != null" class="text-xs text-slate-400 mt-0.5">{{ stop.legKm }} km from the previous stop</p>
               <p v-else-if="!stop.lat" class="text-xs text-amber-600 flex items-center gap-1 mt-0.5"><AlertTriangle class="w-3 h-3" /> Postcode not located — placed last</p>
               <a
-                :href="navigateUrl({ street: stop.address ?? undefined }) ?? '#'"
+                :href="navigateUrl({ street: stop.address ?? undefined }, { lat: stop.lat, lng: stop.lng }) ?? '#'"
                 target="_blank"
                 rel="noopener"
                 class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-500 text-white text-sm font-medium"

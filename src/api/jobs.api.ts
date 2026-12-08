@@ -489,9 +489,21 @@ export async function getTechnicianRoute(technicianId: string, date?: string): P
 }
 
 /** Google / Apple Maps directions link for one address — opens the native app on a phone */
-export function navigateUrl(address: { street?: string; city?: string; postcode?: string } | null | undefined): string | null {
+/**
+ * Google Maps directions link. Prefers the geocoded point (postcodes.io, from the postcode) so
+ * Maps cannot fuzzy-match a house name to a street elsewhere ("Kingsway Cottage" → Kingsway,
+ * Bedford). Without a point it sends the postcode alone, which Maps resolves reliably; the full
+ * address is the last resort.
+ */
+export function navigateUrl(
+  address: { street?: string; city?: string; postcode?: string } | null | undefined,
+  point?: { lat?: number | null; lng?: number | null } | null,
+): string | null {
+  if (point?.lat != null && point?.lng != null) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${point.lat},${point.lng}`)}`
+  }
   if (!address) return null
-  const q = [address.street, address.city, address.postcode].filter(Boolean).join(', ')
+  const q = address.postcode?.trim() || [address.street, address.city].filter(Boolean).join(', ')
   return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}` : null
 }
 
