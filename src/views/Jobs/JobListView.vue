@@ -97,6 +97,8 @@ const form = reactive({
   customerId: '',
   vehicleId: '',
   description: '',
+  /** Printed on the ADAS certificate as "Work carried out on behalf of" (insurer / lead contractor) */
+  onBehalfOf: '',
   status: JobStatus.ENQUIRY as JobStatus,
   dueDate: '',
   // Sprint 26
@@ -214,6 +216,7 @@ function openCreateModal() {
   workItems.value = []
   form.vehicleId = ''
   form.description = ''
+  form.onBehalfOf = ''
   form.status = JobStatus.ENQUIRY
   form.dueDate = ''
   form.workLocation = WorkLocation.WORKSHOP
@@ -245,6 +248,7 @@ async function submitForm() {
       customerId: form.customerId,
       vehicleId: form.vehicleId,
       description: form.description.trim(),
+      onBehalfOf: form.onBehalfOf.trim() || undefined,
       status: form.status,
       dueDate: form.dueDate || undefined,
       workLocation: form.workLocation,
@@ -452,6 +456,7 @@ onMounted(() => {
           :error="formErrors.vehicleId"
         />
         <UiInput v-model="form.description" label="Job Description" placeholder="e.g. Full Service + MOT" required :error="formErrors.description" />
+        <UiInput v-model="form.onBehalfOf" label="Work carried out on behalf of (optional)" placeholder="e.g. the insurer or lead contractor — printed on the ADAS certificate" maxlength="200" data-help="job-on-behalf-of" />
         <div class="grid grid-cols-2 gap-4">
           <UiSelect
             v-model="form.status"

@@ -80,6 +80,10 @@ const form = reactive({
   tradeCreditAmount: '',
   tradeCreditVatInclusive: true,
   notes: '',
+  /** Billing address — printed on invoices and as "Address of repairer" on ADAS certificates */
+  street: '',
+  city: '',
+  postcode: '',
   /** Sprint 26 — 'inherit' = company default */
   quoteRequired: 'inherit' as 'inherit' | 'yes' | 'no',
 })
@@ -106,6 +110,9 @@ function resetForm() {
   form.tradeCreditAmount = ''
   form.tradeCreditVatInclusive = true
   form.notes = ''
+  form.street = ''
+  form.city = ''
+  form.postcode = ''
   form.quoteRequired = 'inherit'
   formErrors.name = ''
 }
@@ -132,6 +139,9 @@ function openEditModal(customer: Customer) {
   form.tradeCreditAmount = customer.tradeCreditAmount != null ? String(customer.tradeCreditAmount) : ''
   form.tradeCreditVatInclusive = customer.tradeCreditVatInclusive ?? true
   form.notes = customer.notes ?? ''
+  form.street = customer.billingAddress?.street ?? ''
+  form.city = customer.billingAddress?.city ?? ''
+  form.postcode = customer.billingAddress?.postcode ?? ''
   form.quoteRequired = customer.quoteRequired == null ? 'inherit' : customer.quoteRequired ? 'yes' : 'no'
   showModal.value = true
 }
@@ -162,6 +172,9 @@ function buildDto(): CreateCustomerDto {
     poRequired: isB2b ? form.poRequired : undefined,
     notes: form.notes.trim() || undefined,
     quoteRequired: form.quoteRequired === 'inherit' ? null : form.quoteRequired === 'yes',
+    billingAddress: form.street.trim() || form.city.trim() || form.postcode.trim()
+      ? { street: form.street.trim(), city: form.city.trim(), postcode: form.postcode.trim().toUpperCase(), country: 'United Kingdom' }
+      : undefined,
   }
 }
 
@@ -356,6 +369,11 @@ onMounted(() => {
         <div class="grid grid-cols-2 gap-4">
           <UiInput v-model="form.email" label="Email" type="email" placeholder="customer@email.com" />
           <UiInput v-model="form.phone" label="Phone" placeholder="+44 7700 000000" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-help="customer-address">
+          <UiInput v-model="form.street" label="Address" placeholder="Unit 3, Station Road" class="sm:col-span-3" />
+          <UiInput v-model="form.city" label="Town / City" placeholder="Leighton Buzzard" class="sm:col-span-2" />
+          <UiInput v-model="form.postcode" label="Postcode" placeholder="LU7 1AA" />
         </div>
         <UiInput v-model="form.invoiceEmails" label="Also send invoices to (separate addresses with commas)" placeholder="accounts@customer.com, manager@customer.com" />
         <UiSelect v-model="form.quoteRequired" label="Quote before work starts" :options="quoteRequiredOptions" />
