@@ -1,6 +1,6 @@
 // Auto-generated from backend enums
 // Source: src/shared/enums/notification.enum.ts
-// Generated at: 2026-12-02T15:44:48.281Z
+// Generated at: 2026-12-08T12:36:20.160Z
 // DO NOT EDIT MANUALLY - This file is auto-generated
 
 export enum NotificationRecipientTag {
@@ -122,6 +122,9 @@ export enum NotificationType {
   JOB_IN_PROGRESS = 'job_in_progress',
   JOB_READY_FOR_COLLECTION = 'job_ready_for_collection',
   JOB_COMPLETED_FIELD = 'job_completed_field',
+  JOB_READY_TO_INVOICE = 'job_ready_to_invoice',
+  QC_WAITING = 'qc_waiting',
+  QC_STILL_WAITING = 'qc_still_waiting',
   VEHICLE_UNCOLLECTED = 'vehicle_uncollected',
   QUOTE_READY = 'quote_ready',
   QUOTE_APPROVED = 'quote_approved',
@@ -148,6 +151,9 @@ export const NotificationTypeLabels: Record<NotificationType, string> = {
   [NotificationType.JOB_IN_PROGRESS]: 'job_in_progress',
   [NotificationType.JOB_READY_FOR_COLLECTION]: 'job_ready_for_collection',
   [NotificationType.JOB_COMPLETED_FIELD]: 'job_completed_field',
+  [NotificationType.JOB_READY_TO_INVOICE]: 'job_ready_to_invoice',
+  [NotificationType.QC_WAITING]: 'qc_waiting',
+  [NotificationType.QC_STILL_WAITING]: 'qc_still_waiting',
   [NotificationType.VEHICLE_UNCOLLECTED]: 'vehicle_uncollected',
   [NotificationType.QUOTE_READY]: 'quote_ready',
   [NotificationType.QUOTE_APPROVED]: 'quote_approved',
