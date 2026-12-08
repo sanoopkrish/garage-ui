@@ -203,6 +203,8 @@ export interface CompanySettings {
   invoiceLayout?: Partial<InvoiceLayoutSettings>
   invoiceHeaderNote?: string
   invoiceTerms?: string
+  /** Pre-filled Notes on every new invoice */
+  invoiceDefaultNotes?: string
   /** Sprint 27 — planner hours for a job with no approved quoted labour (default 4) */
   defaultJobHours?: number
   /** Sprint 29 — customer portal switches, wording and sharing defaults (partial on save, resolved on read) */

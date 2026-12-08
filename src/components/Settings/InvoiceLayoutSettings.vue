@@ -17,7 +17,7 @@ const { hasPermission: canUpdate } = usePermissions('menus.administration.settin
 const loading = ref(true)
 const saving = ref(false)
 const layout = reactive<InvoiceLayoutSettings>({ ...DEFAULT_INVOICE_LAYOUT })
-const text = reactive({ headerNote: '', terms: '' })
+const text = reactive({ headerNote: '', terms: '', defaultNotes: '' })
 /** Invoice letterhead image — stored with the branding logos, replaces the logo + company block on the PDF */
 const headerImage = ref<string | null>(null)
 const headerBusy = ref(false)
@@ -30,6 +30,7 @@ async function load() {
     Object.assign(layout, DEFAULT_INVOICE_LAYOUT, settings.invoiceLayout ?? {})
     text.headerNote = settings.invoiceHeaderNote ?? ''
     text.terms = settings.invoiceTerms ?? ''
+    text.defaultNotes = settings.invoiceDefaultNotes ?? ''
   } catch {
     ToastService.error('Failed to load invoice layout settings')
   } finally {
@@ -40,7 +41,7 @@ async function load() {
 async function save() {
   saving.value = true
   try {
-    await updateCompanySettings({ invoiceLayout: { ...layout }, invoiceHeaderNote: text.headerNote, invoiceTerms: text.terms })
+    await updateCompanySettings({ invoiceLayout: { ...layout }, invoiceHeaderNote: text.headerNote, invoiceTerms: text.terms, invoiceDefaultNotes: text.defaultNotes })
     ToastService.success('Invoice layout saved')
   } catch (e: any) {
     const message = e.response?.data?.message
@@ -122,6 +123,11 @@ const textareaClass = 'w-full text-sm border border-slate-200 dark:border-dark-b
         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Header note</label>
         <textarea v-model="text.headerNote" rows="3" maxlength="1000" :disabled="!canUpdate" :class="textareaClass"
           placeholder="Shown under your company details, one line each — for example where to send remittance advice." />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Default notes</label>
+        <textarea v-model="text.defaultNotes" rows="2" maxlength="1000" :disabled="!canUpdate" :class="textareaClass"
+          placeholder="Pre-filled in the Notes box of every new invoice, for example “Certificate of Conformity”. Still editable per invoice." />
       </div>
       <div>
         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Terms and Conditions</label>
