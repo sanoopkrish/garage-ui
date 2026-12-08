@@ -255,7 +255,7 @@ export async function updateNotificationSettings(
 
 // ---- Sprint 28: tenant branding ----
 
-export type LogoType = 'header' | 'login' | 'report' | 'mark' | 'dark'
+export type LogoType = 'header' | 'login' | 'report' | 'mark' | 'dark' | 'invoiceHeader'
 
 export interface BrandingLogos {
   header: string | null
@@ -266,6 +266,8 @@ export interface BrandingLogos {
   favicon: string | null
   icon192: string | null
   icon512: string | null
+  /** Full-width invoice letterhead image (Settings → Billing → Invoice layout) */
+  invoiceHeader: string | null
 }
 
 export interface Branding {
