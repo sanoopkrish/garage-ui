@@ -6,6 +6,8 @@ import { Bell, Sun, Moon, LogOut, User, ChevronDown, CircleQuestionMark } from '
 import { useAuthStore } from '@/stores/auth'
 import { useHelpStore } from '@/stores/help.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { notificationLink } from '@/utils/notificationLink'
+import type { AppNotification } from '@/api/notifications.api'
 import { useDarkMode } from '@/composables/useDarkMode'
 import ClockWidget from '@/components/Hr/ClockWidget.vue'
 
@@ -43,6 +45,13 @@ const formatDate = (iso: string): string => {
 }
 
 const recentNotifications = () => notificationsStore.notifications.slice(0, 10)
+
+/** Mark read and go to the job, invoice, booking… the notification is about */
+const openNotification = async (item: AppNotification) => {
+  notificationsOpen.value = false
+  await handleMarkRead(item.id)
+  router.push(notificationLink(item))
+}
 
 const handleMarkRead = async (id: string) => {
   await notificationsStore.markRead(id)
@@ -143,7 +152,7 @@ const logout = async () => {
               <button
                 v-for="item in recentNotifications()"
                 :key="item.id"
-                @click="handleMarkRead(item.id)"
+                @click="openNotification(item)"
                 class="w-full flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors text-left"
                 :class="{ 'bg-brand-50 dark:bg-brand-900/10': !item.read }"
               >

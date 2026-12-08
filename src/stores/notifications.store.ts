@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { io, Socket } from 'socket.io-client'
 import type { AppNotification } from '@/api/notifications.api'
+import { showNotificationPopup } from '@/services/notification-popup.service'
 import {
   getNotifications,
   markRead as apiMarkRead,
@@ -89,6 +90,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
       // which stays up until someone acknowledges it
       if (notification.type === 'PANIC_ALERT') {
         panicAlerts.value.push(notification)
+      } else {
+        showNotificationPopup(notification)
       }
     })
   }

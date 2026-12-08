@@ -9,6 +9,8 @@ export interface AppNotification {
   priority: 'low' | 'medium' | 'high' | 'urgent'
   createdAt: string
   data?: Record<string, any>
+  /** Live payload: title/priority/relatedEntity as stored by the API */
+  metadata?: Record<string, any>
 }
 
 export async function getNotifications(params?: {

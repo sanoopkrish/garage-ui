@@ -39,12 +39,13 @@ async function confirm(jobId: string) {
   try {
     const result = await confirmDiagnosticReport(s3Key.value, jobId, analysis.value?.faultCodes, {
       summary: analysis.value?.summary,
+      vin: analysis.value?.vehicle?.vin,
       faultCodeDescriptions: Object.fromEntries(
         (analysis.value?.faultCodeDetails ?? []).filter((f) => f.description).map((f) => [f.code, f.description]),
       ),
     })
     ToastService.success(
-      `Report attached${result.faultCodesCreated ? ` — ${result.faultCodesCreated} fault code${result.faultCodesCreated === 1 ? '' : 's'} recorded` : ''}`,
+      `Report attached${result.faultCodesCreated ? ` — ${result.faultCodesCreated} fault code${result.faultCodesCreated === 1 ? '' : 's'} recorded` : ''}${result.vinFilled ? ' — VIN added to the vehicle' : ''}`,
     )
     reset()
     emit('attached')
@@ -95,6 +96,7 @@ function reset() {
             <span v-if="analysis?.reportDate">Date: <strong>{{ analysis.reportDate }}</strong></span>
             <span v-if="analysis?.faultCodes.length">Fault codes: <strong class="font-mono">{{ analysis.faultCodes.join(', ') }}</strong></span>
             <span v-if="analysis?.vehicle?.make">Vehicle: <strong>{{ [analysis.vehicle.make, analysis.vehicle.model].filter(Boolean).join(' ') }}</strong></span>
+            <span v-if="analysis?.vehicle?.vin">VIN: <strong class="font-mono">{{ analysis.vehicle.vin }}</strong> <span class="text-xs text-slate-400">(added to the vehicle if it has none)</span></span>
           </div>
         </div>
 

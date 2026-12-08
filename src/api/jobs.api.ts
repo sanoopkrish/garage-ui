@@ -576,13 +576,14 @@ export async function confirmDiagnosticReport(
   s3Key: string,
   jobId: string,
   faultCodes?: string[],
-  ai?: { summary?: string; faultCodeDescriptions?: Record<string, string> },
-): Promise<{ attachmentId: string; faultCodesCreated: number }> {
+  ai?: { summary?: string; faultCodeDescriptions?: Record<string, string>; vin?: string },
+): Promise<{ attachmentId: string; faultCodesCreated: number; vinFilled: boolean }> {
   const response = await api.post('/diagnostics/inbox/confirm', {
     s3Key,
     jobId,
     faultCodes,
     summary: ai?.summary,
+    vin: ai?.vin,
     faultCodeDescriptions: ai?.faultCodeDescriptions,
   })
   return response.data?.data ?? response.data

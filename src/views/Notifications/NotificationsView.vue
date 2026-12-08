@@ -1,16 +1,32 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { notificationLink } from '@/utils/notificationLink'
+import { useDesktopAlerts } from '@/composables/useDesktopAlerts'
 import { linkifyHtml } from '@/utils/linkify'
 import DefaultLayout from '@/components/Layout/DefaultLayout.vue'
 import UiButton from '@/components/Ui/UiButton.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
-import { Bell, BellDot, CheckCheck, CheckCircle2, Trash2, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { Bell, BellDot, BellRing, BellOff, CheckCheck, CheckCircle2, Trash2, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { getNotifications, markRead, markAllRead, deleteNotification, type AppNotification } from '@/api/notifications.api'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { ToastService } from '@/services/toast.service'
 import { showConfirmDialog } from '@/utils/alert'
 
 const store = useNotificationsStore()
+const router = useRouter()
+const desktop = useDesktopAlerts()
+
+async function toggleDesktopAlerts() {
+  if (desktop.enabled.value) { desktop.disable(); ToastService.info('Desktop alerts off'); return }
+  const ok = await desktop.enable()
+  ok ? ToastService.success('Desktop alerts on — you will see a system pop-up when a notification arrives while this tab is in the background') : ToastService.warning('Your browser blocked notifications for this site')
+}
+
+async function openItem(item: AppNotification) {
+  await onMarkRead(item)
+  router.push(notificationLink(item))
+}
 
 const items = ref<AppNotification[]>([])
 const total = ref(0)
@@ -106,9 +122,14 @@ onMounted(load)
     <div class="max-w-3xl mx-auto">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h1 class="text-xl font-bold text-slate-800 dark:text-slate-100">Notifications</h1>
-        <UiButton v-if="unreadTotal > 0" variant="secondary" @click="onMarkAllRead">
-          <CheckCheck class="w-4 h-4" /> Mark all read
-        </UiButton>
+        <div class="flex items-center gap-2">
+          <UiButton v-if="desktop.supported" variant="secondary" :title="desktop.enabled.value ? 'Switch off system pop-ups on this device' : 'Show a system pop-up when a notification arrives while this tab is in the background'" data-help="notifications-desktop-alerts" @click="toggleDesktopAlerts">
+            <BellRing v-if="desktop.enabled.value" class="w-4 h-4" /><BellOff v-else class="w-4 h-4" /> Desktop alerts {{ desktop.enabled.value ? 'on' : 'off' }}
+          </UiButton>
+          <UiButton v-if="unreadTotal > 0" variant="secondary" @click="onMarkAllRead">
+            <CheckCheck class="w-4 h-4" /> Mark all read
+          </UiButton>
+        </div>
       </div>
 
       <!-- Stats -->
@@ -161,7 +182,7 @@ onMounted(load)
           v-for="item in items"
           :key="item.id"
           class="flex items-start gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer"
-          @click="onMarkRead(item)"
+          @click="openItem(item)"
         >
           <span class="mt-2 flex-shrink-0 w-2 h-2 rounded-full" :class="item.read ? 'bg-transparent' : 'bg-brand-500'" />
           <div class="flex-1 min-w-0">
