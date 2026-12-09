@@ -33,6 +33,8 @@ export interface Customer {
 }
 
 export interface CreateCustomerDto {
+  /** Set after the office has seen the duplicate matches and chosen to create anyway */
+  allowDuplicate?: boolean
   type: CustomerType
   name: string
   businessName?: string
@@ -80,6 +82,20 @@ export async function getCustomers(params?: {
 
 export async function getCustomer(id: string): Promise<Customer> {
   const response = await api.get(`/customers/${id}`)
+  return response.data?.data ?? response.data
+}
+
+export interface DuplicateMatch { id: string; name: string; businessName: string | null; email: string | null; phone: string | null }
+
+/** Customers that look like the one being typed in (same business name, email, phone or private name) */
+export async function findDuplicateCustomers(probe: { name?: string; businessName?: string; email?: string; phone?: string; excludeId?: string }): Promise<Customer[]> {
+  const response = await api.get('/customers/duplicates', { params: probe })
+  return response.data?.data ?? response.data
+}
+
+/** Fold `sourceId` (the duplicate) into `targetId`; everything moves across and the duplicate is removed */
+export async function mergeCustomers(targetId: string, sourceId: string): Promise<{ customer: Customer; moved: Record<string, number> }> {
+  const response = await api.post(`/customers/${targetId}/merge`, { sourceId })
   return response.data?.data ?? response.data
 }
 

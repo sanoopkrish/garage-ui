@@ -4,7 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import DefaultLayout from '@/components/Layout/DefaultLayout.vue'
 import UiButton from '@/components/Ui/UiButton.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
-import { ArrowLeft, Phone, Mail, Car, Wrench, FileText, ShieldCheck, Download, Eraser, ReceiptText } from 'lucide-vue-next'
+import UiModal from '@/components/Ui/UiModal.vue'
+import UiSearchSelect from '@/components/Ui/UiSearchSelect.vue'
+import { ArrowLeft, Phone, Mail, Car, Wrench, FileText, ShieldCheck, Download, Eraser, ReceiptText, Merge } from 'lucide-vue-next'
 import { getCreditNotesForCustomer, type CreditNote } from '@/api/credit-notes.api'
 import { creditNoteReasonLabels, creditNoteStatusLabels, creditNoteStatusVariant } from '@/utils/creditNoteStatus'
 import { gbp } from '@/utils/invoiceStatus'
@@ -12,7 +14,7 @@ import CustomerPricesCard from '@/components/PriceList/CustomerPricesCard.vue'
 import PortalContactsCard from '@/components/Customers/PortalContactsCard.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useCustomersStore } from '@/stores/customers.store'
-import { gdprExportCustomer, gdprEraseCustomer } from '@/api/customers.api'
+import { gdprExportCustomer, gdprEraseCustomer, getCustomers, mergeCustomers } from '@/api/customers.api'
 import { useCrudPermissions } from '@/composables/usePermissions'
 import { showConfirmDialog } from '@/utils/alert'
 import { getVehicles } from '@/api/vehicles.api'
@@ -42,6 +44,48 @@ const creditNotes = ref<CreditNote[]>([])
 const displayName = computed(() => customer.value?.businessName || customer.value?.name || '')
 const { canDelete } = useCrudPermissions('crm', 'customers')
 const gdprBusy = ref(false)
+
+// Merge a duplicate record into this one (vehicles, jobs, invoices, credit notes, bookings, portal contacts and prices move across)
+const mergeOpen = ref(false)
+const mergeSourceId = ref('')
+const mergeBusy = ref(false)
+const mergeOptions = ref<{ value: string; label: string }[]>([])
+const mergeLoading = ref(false)
+let mergeSeq = 0
+async function loadMergeOptions(search = '') {
+  const seq = ++mergeSeq
+  mergeLoading.value = true
+  try {
+    const response = await getCustomers({ search: search || undefined, pageSize: 50 })
+    if (seq !== mergeSeq) return
+    mergeOptions.value = response.items
+      .filter((c) => c.id !== customer.value?.id)
+      .map((c) => ({ value: c.id, label: c.businessName ? `${c.businessName} (${c.name})` : c.name }))
+  } catch {
+    mergeOptions.value = []
+  } finally {
+    mergeLoading.value = false
+  }
+}
+function openMerge() { mergeSourceId.value = ''; mergeOpen.value = true; loadMergeOptions() }
+async function confirmMerge() {
+  if (!customer.value || !mergeSourceId.value) return
+  const source = mergeOptions.value.find((o) => o.value === mergeSourceId.value)?.label ?? 'that customer'
+  const result = await showConfirmDialog(`Merge "${source}" into "${displayName.value}"? Their vehicles, jobs, invoices and contacts move here and the duplicate record is removed. This cannot be undone.`, false, 'Merge')
+  if (!result.isConfirmed) return
+  mergeBusy.value = true
+  try {
+    const { moved } = await mergeCustomers(customer.value.id, mergeSourceId.value)
+    const parts = Object.entries(moved).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k.replace(/([A-Z])/g, ' $1').toLowerCase()}`)
+    ToastService.success(parts.length ? `Merged — moved ${parts.join(', ')}` : 'Merged')
+    mergeOpen.value = false
+    await load()
+  } catch (e: any) {
+    ToastService.error(e.response?.data?.message ?? 'Merge failed')
+  } finally {
+    mergeBusy.value = false
+  }
+}
 
 async function onGdprExport() {
   if (!customer.value) return
@@ -94,7 +138,7 @@ const billingAddressText = computed(() => {
   return [a.street, a.city, a.postcode, a.country].filter(Boolean).join(', ') || null
 })
 
-onMounted(async () => {
+async function load() {
   const id = route.params.id as string
   try {
     customer.value = await customersStore.getCustomer(id)
@@ -115,7 +159,8 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(load)
 </script>
 
 <template>
@@ -239,6 +284,9 @@ onMounted(async () => {
             invoices and certificates are retained by legal obligation.
           </p>
           <div class="flex flex-wrap gap-2">
+            <UiButton size="sm" variant="secondary" :disabled="gdprBusy" data-help="customer-merge" @click="openMerge">
+              <Merge class="w-3.5 h-3.5" /> Merge duplicate into this
+            </UiButton>
             <UiButton size="sm" variant="secondary" :disabled="gdprBusy" @click="onGdprExport">
               <Download class="w-3.5 h-3.5" /> Export data
             </UiButton>
@@ -285,5 +333,15 @@ onMounted(async () => {
         </table>
       </div>
     </div>
+    <UiModal :open="mergeOpen" title="Merge a duplicate into this customer" @close="mergeOpen = false">
+      <div class="space-y-3">
+        <p class="text-sm text-slate-500">Pick the duplicate record. Its vehicles, jobs, invoices, credit notes, bookings, portal contacts and agreed prices move to <strong>{{ displayName }}</strong>, blank details here are filled from it, and the duplicate is removed.</p>
+        <UiSearchSelect v-model="mergeSourceId" label="Duplicate to merge in" :options="mergeOptions" :loading="mergeLoading" placeholder="Search customers…" search-placeholder="Name, business, email or phone…" empty-text="No other customers match." @search="loadMergeOptions" />
+        <div class="flex justify-end gap-2 pt-2">
+          <UiButton variant="secondary" :disabled="mergeBusy" @click="mergeOpen = false">Cancel</UiButton>
+          <UiButton :loading="mergeBusy" :disabled="!mergeSourceId" @click="confirmMerge"><Merge class="w-4 h-4" /> Merge</UiButton>
+        </div>
+      </div>
+    </UiModal>
   </DefaultLayout>
 </template>

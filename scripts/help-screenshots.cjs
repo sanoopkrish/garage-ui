@@ -281,6 +281,7 @@ async function removeToasts(page) {
   const MODALS = [
     ['/jobs', 'New Job', 'form-new-job'],
     ['/customers', 'New Customer', 'form-new-customer'],
+    [`/customers/${IDS.customer}`, 'Merge duplicate into this', 'form-customer-merge'],
     ['/vehicles', 'Add Vehicle', 'form-new-vehicle'],
     ['/invoices?tab=credit-notes', 'New credit note', 'form-new-credit-note'],
     ['/procurement/suppliers', 'New supplier', 'form-new-supplier'],

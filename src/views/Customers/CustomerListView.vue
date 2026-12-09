@@ -15,7 +15,7 @@ import { useCrudPermissions } from '@/composables/usePermissions'
 import { ToastService } from '@/services/toast.service'
 import { showConfirmDialog } from '@/utils/alert'
 import { CustomerType } from '@/types/generated/enums/customer'
-import type { Customer, CreateCustomerDto } from '@/api/customers.api'
+import type { Customer, CreateCustomerDto, DuplicateMatch } from '@/api/customers.api'
 
 const customersStore = useCustomersStore()
 const { canCreate, canUpdate, canDelete } = useCrudPermissions('crm', 'customers')
@@ -95,6 +95,9 @@ const quoteRequiredOptions = [
 ]
 
 const formErrors = reactive({ name: '' })
+/** Matches returned by the API when the new customer looks like an existing one (409) */
+const duplicateMatches = ref<DuplicateMatch[]>([])
+const allowDuplicate = ref(false)
 
 function resetForm() {
   form.type = CustomerType.B2C
@@ -115,6 +118,8 @@ function resetForm() {
   form.postcode = ''
   form.quoteRequired = 'inherit'
   formErrors.name = ''
+  duplicateMatches.value = []
+  allowDuplicate.value = false
 }
 
 function openCreateModal() {
@@ -172,6 +177,7 @@ function buildDto(): CreateCustomerDto {
     poRequired: isB2b ? form.poRequired : undefined,
     notes: form.notes.trim() || undefined,
     quoteRequired: form.quoteRequired === 'inherit' ? null : form.quoteRequired === 'yes',
+    allowDuplicate: allowDuplicate.value || undefined,
     billingAddress: form.street.trim() || form.city.trim() || form.postcode.trim()
       ? { street: form.street.trim(), city: form.city.trim(), postcode: form.postcode.trim().toUpperCase(), country: 'United Kingdom' }
       : undefined,
@@ -199,8 +205,13 @@ async function submitForm() {
       ToastService.success('Customer created')
     }
     showModal.value = false
-  } catch {
-    ToastService.error(customersStore.error ?? 'Something went wrong')
+  } catch (e: any) {
+    if (e?.response?.status === 409 && e.response?.data?.code === 'DUPLICATE_CUSTOMER') {
+      duplicateMatches.value = e.response.data.matches ?? []
+      ToastService.warning('A customer like this already exists — check the matches below')
+      return
+    }
+    ToastService.error(e?.response?.data?.message ?? customersStore.error ?? 'Something went wrong')
   } finally {
     submitting.value = false
   }
@@ -369,6 +380,16 @@ onMounted(() => {
         <div class="grid grid-cols-2 gap-4">
           <UiInput v-model="form.email" label="Email" type="email" placeholder="customer@email.com" />
           <UiInput v-model="form.phone" label="Phone" placeholder="+44 7700 000000" />
+        </div>
+        <div v-if="duplicateMatches.length" class="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-3" data-help="customer-duplicates">
+          <p class="text-sm font-medium text-amber-800 dark:text-amber-200">A customer like this already exists</p>
+          <ul class="mt-1.5 space-y-1">
+            <li v-for="d in duplicateMatches" :key="d.id" class="flex items-center justify-between gap-2 text-sm">
+              <span class="text-slate-700 dark:text-slate-200">{{ d.businessName || d.name }}<span v-if="d.businessName" class="text-slate-400"> · {{ d.name }}</span><span v-if="d.email || d.phone" class="text-slate-400"> · {{ d.email || d.phone }}</span></span>
+              <router-link :to="`/customers/${d.id}`" class="text-xs font-medium text-brand-600 hover:underline flex-shrink-0" @click="showModal = false">Open</router-link>
+            </li>
+          </ul>
+          <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">Use the existing record unless this really is someone else. <button type="button" class="underline font-medium" @click="allowDuplicate = true; submitForm()">Create anyway</button></p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" data-help="customer-address">
           <UiInput v-model="form.street" label="Address" placeholder="Unit 3, Station Road" class="sm:col-span-3" />
