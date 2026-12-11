@@ -5,6 +5,7 @@ import DefaultLayout from '@/components/Layout/DefaultLayout.vue'
 import UiButton from '@/components/Ui/UiButton.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
 import UiModal from '@/components/Ui/UiModal.vue'
+import GeneralSliderPanel from '@/components/Ui/GeneralSliderPanel.vue'
 import UiInput from '@/components/Ui/UiInput.vue'
 import UiSelect from '@/components/Ui/UiSelect.vue'
 import { ArrowLeft, Car, User, ClipboardCheck, KeyRound, StickyNote, History, RotateCcw, Fuel, Sparkles, Loader2, MapPin, Navigation, FileText, Bot, Handshake, CalendarCheck } from 'lucide-vue-next'
@@ -673,8 +674,16 @@ onMounted(load)
       </template>
     </UiModal>
 
-    <!-- Check-in modal -->
-    <UiModal :open="showCheckinModal" title="Vehicle Check-in" @close="showCheckinModal = false">
+    <!-- Check-in — a slide-in panel like the invoice and quote editors: room for the body map,
+         the job stays visible, and clicking outside does not close it and lose what was entered -->
+    <GeneralSliderPanel
+      :modelValue="showCheckinModal"
+      title="Vehicle Check-in"
+      :subtitle="[job?.jobNumber, job?.vehicleRegistration].filter(Boolean).join(' · ')"
+      size="xl"
+      :closeOnBackdrop="false"
+      @update:modelValue="(v: boolean) => { if (!v) showCheckinModal = false }"
+    >
       <form @submit.prevent="submitCheckin" class="flex flex-col gap-4">
         <div class="grid grid-cols-2 gap-4">
           <UiSelect v-model="checkinForm.fuelLevel" label="Fuel Level" :options="fuelOptions" required />
@@ -710,9 +719,11 @@ onMounted(load)
         <UiSelect v-model="checkinForm.roadTest" label="Road Test" :options="roadTestOptions" />
       </form>
       <template #footer>
-        <UiButton variant="ghost" @click="showCheckinModal = false">Cancel</UiButton>
-        <UiButton :loading="checkinSubmitting" @click="submitCheckin">Check In</UiButton>
+        <div class="flex justify-end gap-2">
+          <UiButton variant="ghost" @click="showCheckinModal = false">Cancel</UiButton>
+          <UiButton :loading="checkinSubmitting" @click="submitCheckin">Check In</UiButton>
+        </div>
       </template>
-    </UiModal>
+    </GeneralSliderPanel>
   </DefaultLayout>
 </template>

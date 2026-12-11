@@ -3,6 +3,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import UiButton from '@/components/Ui/UiButton.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
 import UiModal from '@/components/Ui/UiModal.vue'
+import GeneralSliderPanel from '@/components/Ui/GeneralSliderPanel.vue'
 import UiInput from '@/components/Ui/UiInput.vue'
 import UiSelect from '@/components/Ui/UiSelect.vue'
 import { FileText, Plus, Send, Trash2, CheckCircle2, XCircle, Download, Sparkles, Loader2, Globe, PenLine } from 'lucide-vue-next'
@@ -334,8 +335,16 @@ onMounted(load)
 
     </template>
 
-    <!-- Quote builder modal -->
-    <UiModal :open="showBuilder" title="New Quote" @close="showBuilder = false">
+    <!-- Quote builder — a slide-in panel like the invoice editor: room for the lines, the job
+         stays visible behind it, and clicking outside does not close it and lose the lines -->
+    <GeneralSliderPanel
+      :modelValue="showBuilder"
+      title="New Quote"
+      subtitle="Add the labour and parts, then create the draft"
+      size="2xl"
+      :closeOnBackdrop="false"
+      @update:modelValue="(v: boolean) => { if (!v) showBuilder = false }"
+    >
       <div class="space-y-4">
         <div v-for="(line, i) in draftLines" :key="i" class="border border-slate-100 dark:border-dark-border rounded-lg p-3 space-y-3">
           <div class="flex items-center gap-2">
@@ -375,10 +384,12 @@ onMounted(load)
         <UiInput v-model="draftNotes" label="Notes (optional)" placeholder="Shown on the quote" />
       </div>
       <template #footer>
-        <UiButton variant="ghost" @click="showBuilder = false">Cancel</UiButton>
-        <UiButton :loading="submitting" @click="submitQuote">Create Draft</UiButton>
+        <div class="flex justify-end gap-2">
+          <UiButton variant="ghost" @click="showBuilder = false">Cancel</UiButton>
+          <UiButton :loading="submitting" @click="submitQuote">Create Draft</UiButton>
+        </div>
       </template>
-    </UiModal>
+    </GeneralSliderPanel>
 
     <!-- Respond modal -->
     <UiModal :open="!!respondingQuote" :title="`Record Response — ${respondingQuote?.quoteNumber ?? ''}`" @close="respondingQuote = null">

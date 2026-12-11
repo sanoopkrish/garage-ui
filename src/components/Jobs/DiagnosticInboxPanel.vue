@@ -64,7 +64,7 @@ function reset() {
 </script>
 
 <template>
-  <GeneralSliderPanel :modelValue="modelValue" title="Diagnostic Inbox" @update:modelValue="(v: boolean) => { if (!v) reset(); emit('update:modelValue', v) }">
+  <GeneralSliderPanel :modelValue="modelValue" title="Diagnostic Inbox" size="xl" @update:modelValue="(v: boolean) => { if (!v) reset(); emit('update:modelValue', v) }">
     <div class="space-y-5">
       <p class="text-sm text-slate-500 dark:text-slate-400">
         Drop in a diagnostic report PDF (e.g. from the Autel tablet) — Cruise reads the registration
