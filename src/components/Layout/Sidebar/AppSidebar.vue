@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTenant } from '@/composables/useTenant'
 import { useAuthStore } from '@/stores/auth'
@@ -111,8 +111,27 @@ const grouped = computed(() => {
 
 const isActive = (to: string) => route.path.startsWith(to)
 
+// Keep the highlighted item in view: on a fresh load of a page low in the menu (Roles, Settings…)
+// the list would otherwise sit at the top with the selected item out of sight.
+const navEl = ref<HTMLElement | null>(null)
+const revealActiveItem = async (smooth = false) => {
+  await nextTick()
+  const nav = navEl.value
+  const active = nav?.querySelector<HTMLElement>('[data-active="true"]')
+  if (!nav || !active) return
+  const navBox = nav.getBoundingClientRect()
+  const box = active.getBoundingClientRect()
+  if (box.top >= navBox.top && box.bottom <= navBox.bottom) return
+  const top = nav.scrollTop + (box.top - navBox.top) - (nav.clientHeight - box.height) / 2
+  nav.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
+}
+// the menu fills in after permissions and switches load, so follow the list as well as the route
+watch(() => route.path, () => revealActiveItem(true))
+watch(grouped, () => revealActiveItem(), { flush: 'post' })
+
 // the purchasing switches decide which Purchasing items show; only asked for when the user can see purchasing at all
 onMounted(() => {
+  revealActiveItem()
   if (authStore.can('menus.finance.procurement.read')) procurement.fetchSettings()
 })
 </script>
@@ -141,7 +160,7 @@ onMounted(() => {
     </div>
 
     <!-- Navigation -->
-    <nav class="flex-1 overflow-y-auto py-4 space-y-6 px-2">
+    <nav ref="navEl" class="flex-1 overflow-y-auto py-4 space-y-6 px-2">
       <template v-for="(items, section) in grouped" :key="section">
         <div>
           <Transition name="fade">
@@ -156,6 +175,7 @@ onMounted(() => {
             <li v-for="item in items" :key="item.to">
               <router-link
                 :to="item.to"
+                :data-active="isActive(item.to)"
                 :class="[
                   'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
                   isActive(item.to)
