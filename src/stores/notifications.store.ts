@@ -78,7 +78,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
       extraHeaders: { Authorization: `Bearer ${token}` },
     })
 
-    socket.value.on('notification', (notification: AppNotification) => {
+    const onArrive = (notification: AppNotification) => {
       notifications.value.unshift(notification)
       // Keep only recent notifications in memory (cms cap)
       if (notifications.value.length > 50) {
@@ -93,7 +93,28 @@ export const useNotificationsStore = defineStore('notifications', () => {
       } else {
         showNotificationPopup(notification)
       }
+    }
+    socket.value.on('notification', onArrive)
+    // Admin → "system notification" arrives on its own event name with no title
+    socket.value.on('system_notification', (n: Partial<AppNotification> & { message: string }) =>
+      onArrive({ id: n.id ?? `sys-${Date.now()}`, type: n.type ?? 'SYSTEM_ALERT', title: n.title ?? 'System notification', message: n.message, read: false, priority: (n.priority as AppNotification['priority']) ?? 'medium', createdAt: n.createdAt ?? new Date().toISOString(), metadata: n.metadata }),
+    )
+    socket.value.on('connect_error', (err: Error) => {
+      // An expired access token is refused at the handshake; the auth store pushes the new one via setSocketToken
+      if (/jwt|token|auth/i.test(err.message)) console.warn('[notifications] socket refused:', err.message)
     })
+  }
+
+  /**
+   * The gateway checks the access token at every (re)connect, and the token is short-lived:
+   * without this, the first reconnect after a refresh is refused and the bell goes quiet
+   * until the page is reloaded. Called by the auth store whenever the token changes.
+   */
+  function setSocketToken(token: string): void {
+    if (!socket.value) { initializeSocket(token); return }
+    socket.value.auth = { token: `Bearer ${token}` }
+    ;(socket.value.io.opts as any).extraHeaders = { Authorization: `Bearer ${token}` }
+    if (!socket.value.connected) socket.value.connect()
   }
 
   function disconnectSocket(): void {
@@ -111,6 +132,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     loading,
     fetchNotifications,
     initializeSocket,
+    setSocketToken,
     disconnectSocket,
     markRead,
     markAllRead,

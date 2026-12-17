@@ -92,7 +92,7 @@ export const useAuthStore = defineStore('auth', {
         this.scheduleTokenRefresh()
         await this.fetchProfile()
         await this.fetchUserRoles()
-        this._connectNotificationsSocket()
+      this._connectNotificationsSocket()
       } catch {
         // No valid session — user stays null, router guard redirects to login
       }
@@ -107,8 +107,9 @@ export const useAuthStore = defineStore('auth', {
         import('@/stores/piniaInstance'),
       ]).then(([m, p]) => {
         const notificationsStore = m.useNotificationsStore(p.pinia)
-        if (!notificationsStore.socket && this.accessToken) {
-          notificationsStore.initializeSocket(this.accessToken)
+        if (this.accessToken) {
+          // first call opens the socket; later calls (token refresh) re-authenticate it
+          notificationsStore.setSocketToken(this.accessToken)
         }
       }).catch(() => {})
     },
@@ -148,7 +149,7 @@ export const useAuthStore = defineStore('auth', {
         }
         this.scheduleTokenRefresh()
         await this.fetchUserRoles()
-        this._connectNotificationsSocket()
+      this._connectNotificationsSocket()
         const router = await import('@/router')
         router.default.push(redirectTo ?? (this.isFieldWorkerOnly ? '/field' : '/dashboard'))
       } catch (error: any) {
@@ -232,6 +233,7 @@ export const useAuthStore = defineStore('auth', {
       const response = await api.post('/auth/refresh')
       const payload = response.data?.data ?? response.data
       this.accessToken = payload.access_token
+      this._connectNotificationsSocket()
       if (payload.session_id) {
         this.sessionId = payload.session_id
         sessionStorage.setItem('sessionId', payload.session_id)
