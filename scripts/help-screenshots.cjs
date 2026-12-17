@@ -280,6 +280,7 @@ async function removeToasts(page) {
   // ---- Create / edit forms (modals) — one image per "Add" button
   const MODALS = [
     ['/jobs', 'New Job', 'form-new-job'],
+    [`/jobs/${IDS.jobInRepair}`, 'AI insight', 'job-ai-insight'],
     ['/customers', 'New Customer', 'form-new-customer'],
     [`/customers/${IDS.customer}`, 'Merge duplicate into this', 'form-customer-merge'],
     ['/vehicles', 'Add Vehicle', 'form-new-vehicle'],

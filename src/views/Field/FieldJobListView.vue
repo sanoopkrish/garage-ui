@@ -3,8 +3,12 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FieldLayout from '@/components/Layout/FieldLayout.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
-import { Car, ChevronRight, Wrench, MapPin, Navigation, Route, CalendarDays } from 'lucide-vue-next'
-import { getJobs, getVisitsForDay, getUpcomingVisits, navigateUrl, type Job, type VisitSummary } from '@/api/jobs.api'
+import UiButton from '@/components/Ui/UiButton.vue'
+import UiModal from '@/components/Ui/UiModal.vue'
+import ReportQrScanner from '@/components/Diagnostics/ReportQrScanner.vue'
+import { ToastService } from '@/services/toast.service'
+import { Car, ChevronRight, Wrench, MapPin, Navigation, Route, CalendarDays, QrCode, FileText, CheckCircle2 } from 'lucide-vue-next'
+import { getJobs, getVisitsForDay, getUpcomingVisits, navigateUrl, analyseReportLink, confirmDiagnosticReport, type Job, type VisitSummary, type InboxAnalysis } from '@/api/jobs.api'
 import { JobStatus, VisitStatus, WorkLocation } from '@/types/generated/enums/job'
 import { jobStatusLabels, jobStatusBadgeVariant } from '@/utils/jobStatus'
 
@@ -14,6 +18,60 @@ const jobs = ref<Job[]>([])
 const todayVisits = ref<VisitSummary[]>([])
 const upcomingVisits = ref<VisitSummary[]>([])
 const filter = ref<'active' | 'complete' | 'all'>('active')
+
+// Scan the scanner's report QR first, then say which job it belongs to (shared tablets: nobody signs in on the Autel)
+const scanOpen = ref(false)
+const scanBusy = ref(false)
+const scanStatus = ref<string | null>(null)
+const analysis = ref<InboxAnalysis | null>(null)
+const pickJobId = ref('')
+const attaching = ref(false)
+const pickSearch = ref('')
+
+const pickOptions = computed(() => {
+  const suggested = new Set((analysis.value?.suggestions ?? []).map((s) => s.jobId))
+  const mine = jobs.value.filter((j) => !suggested.has(j.id))
+  const q = pickSearch.value.trim().toLowerCase()
+  return (q ? mine.filter((j) => `${j.jobNumber} ${j.vehicleRegistration} ${j.description}`.toLowerCase().includes(q)) : mine).slice(0, 20)
+})
+
+async function onReportLink(url: string) {
+  scanBusy.value = true
+  scanStatus.value = 'Fetching the report…'
+  try {
+    const result = await analyseReportLink(url)
+    analysis.value = result
+    const best = result.suggestions.find((s) => jobs.value.some((j) => j.id === s.jobId)) ?? result.suggestions[0]
+    pickJobId.value = best?.jobId ?? ''
+    scanOpen.value = false
+  } catch (e: any) {
+    scanStatus.value = e.response?.data?.message ?? 'Could not fetch the report from that link'
+  } finally {
+    scanBusy.value = false
+  }
+}
+
+async function attachToPicked() {
+  if (!analysis.value?.s3Key || !pickJobId.value) return
+  attaching.value = true
+  try {
+    const r = await confirmDiagnosticReport(analysis.value.s3Key, pickJobId.value, analysis.value.faultCodes, {
+      summary: analysis.value.summary,
+      vin: analysis.value.vehicle?.vin,
+      mileage: analysis.value.odometerMiles ?? undefined,
+      faultCodeDescriptions: Object.fromEntries((analysis.value.faultCodeDetails ?? []).filter((f) => f.description).map((f) => [f.code, f.description])),
+    })
+    const bits = [r.duplicate ? 'already attached' : 'report attached', r.faultCodesCreated ? `${r.faultCodesCreated} fault code${r.faultCodesCreated === 1 ? '' : 's'}` : '', r.vinFilled ? 'VIN added' : '', r.mileageRecorded ? 'mileage recorded' : ''].filter(Boolean)
+    ToastService.success(bits.join(' · '))
+    const jobId = pickJobId.value
+    analysis.value = null
+    router.push(`/field/jobs/${jobId}`)
+  } catch (e: any) {
+    ToastService.error(e.response?.data?.message ?? 'Could not attach the report')
+  } finally {
+    attaching.value = false
+  }
+}
 
 const ACTIVE_STATUSES: JobStatus[] = [
   JobStatus.BOOKED, JobStatus.CHECKED_IN, JobStatus.DIAGNOSIS, JobStatus.QUOTED,
@@ -95,6 +153,59 @@ onMounted(load)
         {{ f.label }}
       </button>
     </div>
+
+    <!-- Scan the scanner's report QR: fetch, read and attach without touching the shared tablet -->
+    <button
+      type="button"
+      class="card !p-4 mb-4 w-full flex items-center gap-3 text-left active:scale-[0.99] transition-transform border border-brand-200 dark:border-brand-500/30"
+      data-help="field-scan-report"
+      @click="scanStatus = null; scanOpen = true"
+    >
+      <QrCode class="w-6 h-6 flex-shrink-0 text-brand-500" />
+      <div class="flex-1">
+        <p class="font-semibold text-slate-800 dark:text-white">Scan report QR</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Point at the QR on the scanner — the report is fetched, read and attached to the job</p>
+      </div>
+      <ChevronRight class="w-5 h-5 text-slate-300" />
+    </button>
+    <ReportQrScanner :open="scanOpen" :busy="scanBusy" :status="scanStatus" @close="scanOpen = false" @link="onReportLink" />
+
+    <UiModal :open="!!analysis" title="Which job is this report for?" @close="analysis = null">
+      <div v-if="analysis" class="space-y-3">
+        <div class="rounded-lg bg-slate-50 dark:bg-white/5 p-3 text-sm">
+          <p class="font-medium text-slate-800 dark:text-white flex items-center gap-2"><FileText class="w-4 h-4 text-brand-500" /> {{ analysis.fileName }}</p>
+          <p class="text-xs text-slate-500 mt-1">
+            <span v-if="analysis.vehicle?.vin">VIN {{ analysis.vehicle.vin }}</span>
+            <span v-if="analysis.registrations.length"> · {{ analysis.registrations.join(', ') }}</span>
+            <span v-if="analysis.odometerMiles"> · {{ analysis.odometerMiles.toLocaleString() }} miles</span>
+            <span v-if="analysis.faultCodes.length"> · {{ analysis.faultCodes.length }} fault code(s)</span>
+            <span v-else> · no fault codes</span>
+          </p>
+        </div>
+        <div v-if="analysis.suggestions.length">
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Matches this vehicle</p>
+          <button v-for="s in analysis.suggestions" :key="s.jobId" type="button" class="w-full text-left rounded-lg border px-3 py-2 mb-1.5 flex items-center gap-2" :class="pickJobId === s.jobId ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-slate-200 dark:border-dark-border'" @click="pickJobId = s.jobId">
+            <CheckCircle2 class="w-4 h-4 flex-shrink-0" :class="pickJobId === s.jobId ? 'text-brand-500' : 'text-slate-300'" />
+            <span class="flex-1 min-w-0"><span class="font-medium text-slate-800 dark:text-white">{{ s.jobNumber }}</span> <span class="text-slate-500">{{ s.registration }} · {{ s.description }}</span></span>
+            <span class="text-[10px] uppercase text-slate-400">{{ s.matchedBy === 'vin' ? 'VIN' : 'plate' }}</span>
+          </button>
+        </div>
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">{{ analysis.suggestions.length ? 'Or another of my jobs' : 'Pick one of my jobs' }}</p>
+          <input v-model="pickSearch" type="text" placeholder="Job number, registration or description" class="w-full text-sm rounded-lg border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-surface px-3 py-2 mb-1.5" />
+          <div class="max-h-48 overflow-y-auto space-y-1.5">
+            <button v-for="j in pickOptions" :key="j.id" type="button" class="w-full text-left rounded-lg border px-3 py-2 flex items-center gap-2" :class="pickJobId === j.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-slate-200 dark:border-dark-border'" @click="pickJobId = j.id">
+              <CheckCircle2 class="w-4 h-4 flex-shrink-0" :class="pickJobId === j.id ? 'text-brand-500' : 'text-slate-300'" />
+              <span class="flex-1 min-w-0 truncate"><span class="font-medium text-slate-800 dark:text-white">{{ j.jobNumber }}</span> <span class="text-slate-500">{{ j.vehicleRegistration }} · {{ j.description }}</span></span>
+            </button>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <UiButton variant="secondary" :disabled="attaching" @click="analysis = null">Cancel</UiButton>
+          <UiButton :loading="attaching" :disabled="!pickJobId" @click="attachToPicked"><FileText class="w-4 h-4" /> Attach to job</UiButton>
+        </div>
+      </div>
+    </UiModal>
 
     <!-- Loading skeleton -->
     <div v-if="loading" class="space-y-3">

@@ -5,15 +5,17 @@ import FieldLayout from '@/components/Layout/FieldLayout.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
 import UiButton from '@/components/Ui/UiButton.vue'
 import UiModal from '@/components/Ui/UiModal.vue'
+import ReportQrScanner from '@/components/Diagnostics/ReportQrScanner.vue'
+import JobInsightCard from '@/components/Jobs/JobInsightCard.vue'
 import {
   Car, MapPin, Phone, Play, Square, Plus, Camera, CheckCircle2, Loader2, Trash2,
-  FileText, Navigation, MessageSquare, Send, CalendarDays, KeyRound,
+  FileText, Navigation, MessageSquare, Send, CalendarDays, KeyRound, QrCode,
 } from 'lucide-vue-next'
 import {
   getJob, updateJobStatus,
   getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem,
   getRunningTimer, startTimer, stopTimer,
-  getJobNotes, addJobNote, navigateUrl,
+  getJobNotes, addJobNote, navigateUrl, attachReportFromLink,
   type Job, type ChecklistItem, type JobNote, type StopTimerOptions,
 } from '@/api/jobs.api'
 import { getCustomer, type Customer } from '@/api/customers.api'
@@ -112,6 +114,28 @@ function noteWhen(iso: string): string {
 const reports = ref<Attachment[]>([])
 const reportInput = ref<HTMLInputElement | null>(null)
 const uploadingReport = ref(false)
+const scanOpen = ref(false)
+const scanBusy = ref(false)
+const scanStatus = ref<string | null>(null)
+const insightKey = ref(0)
+
+async function onReportLink(url: string) {
+  scanBusy.value = true
+  scanStatus.value = 'Fetching and reading the report…'
+  try {
+    const r = await attachReportFromLink(jobId, url)
+    const bits = [r.duplicate ? 'already attached' : 'report attached', r.faultCodesCreated ? `${r.faultCodesCreated} fault code${r.faultCodesCreated === 1 ? '' : 's'} recorded` : '', r.vinFilled ? 'VIN added to the vehicle' : '', r.mileageRecorded ? 'mileage recorded' : ''].filter(Boolean)
+    ToastService.success(bits.join(' · '))
+    if (r.registrationMismatch) ToastService.warning(`The report is for ${r.analysis.vehicle?.vin || r.analysis.registrations.join(', ') || 'another vehicle'} — check it belongs to this job`)
+    listAttachments('job', jobId, 'diagnostic_report').then((list) => { reports.value = list }).catch(() => {})
+    insightKey.value++
+    scanOpen.value = false
+  } catch (e: any) {
+    scanStatus.value = e.response?.data?.message ?? 'Could not fetch the report from that link'
+  } finally {
+    scanBusy.value = false
+  }
+}
 
 async function onReportPicked(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
@@ -570,6 +594,10 @@ onBeforeUnmount(() => {
       <div class="card !p-4 mb-4">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-semibold text-slate-800 dark:text-white">Reports</h2>
+          <div class="flex items-center gap-2">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-500 text-white text-sm font-medium" data-help="field-scan-report-job" @click="scanStatus = null; scanOpen = true">
+            <QrCode class="w-4 h-4" /> Scan QR
+          </button>
           <label
             :class="[
               'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 dark:bg-white/10 text-white text-sm font-medium cursor-pointer transition-colors',
@@ -581,7 +609,9 @@ onBeforeUnmount(() => {
             {{ uploadingReport ? 'Uploading…' : 'Attach report' }}
             <input ref="reportInput" type="file" accept="application/pdf,image/*" class="hidden" @change="onReportPicked" />
           </label>
+          </div>
         </div>
+        <ReportQrScanner :open="scanOpen" :busy="scanBusy" :status="scanStatus" @close="scanOpen = false" @link="onReportLink" />
         <ul v-if="reports.length" class="divide-y divide-slate-100 dark:divide-dark-border">
           <li v-for="r in reports" :key="r.id" class="flex items-center gap-3 py-2">
             <FileText class="w-5 h-5 text-brand-500 flex-shrink-0" />
@@ -601,8 +631,10 @@ onBeforeUnmount(() => {
             </button>
           </li>
         </ul>
-        <p v-else class="text-sm text-slate-400">No reports attached. Attach the diagnostic PDF here instead of emailing it to the office.</p>
+        <p v-else class="text-sm text-slate-400">No reports attached. Scan the QR on the scanner, or attach the PDF, instead of emailing it to the office.</p>
       </div>
+
+      <JobInsightCard :jobId="jobId" :hasReport="reports.length > 0" :refreshKey="insightKey" compact />
 
       <!-- Sprint 26 — job notes -->
       <div class="card !p-4 mb-4">

@@ -2,7 +2,11 @@
 import { onMounted, ref } from 'vue'
 import UiButton from '@/components/Ui/UiButton.vue'
 import UiBadge from '@/components/Ui/UiBadge.vue'
-import { Activity, Plus, Trash2, FileText, Download, Award, Upload, Loader2 } from 'lucide-vue-next'
+import { Activity, Plus, Trash2, FileText, Download, Award, Upload, Loader2, QrCode, Sparkles } from 'lucide-vue-next'
+import GeneralSliderPanel from '@/components/Ui/GeneralSliderPanel.vue'
+import ReportQrScanner from '@/components/Diagnostics/ReportQrScanner.vue'
+import JobInsightCard from '@/components/Jobs/JobInsightCard.vue'
+import { attachReportFromLink } from '@/api/jobs.api'
 import {
   getFaultCodes, addFaultCode, updateFaultCode, deleteFaultCode,
   downloadAdasCertificate, attachAdasCertificate,
@@ -24,6 +28,29 @@ const newCode = ref('')
 const newDescription = ref('')
 const uploading = ref(false)
 const certBusy = ref(false)
+const scanOpen = ref(false)
+const scanBusy = ref(false)
+const scanStatus = ref<string | null>(null)
+const insightKey = ref(0)
+const insightOpen = ref(false)
+
+async function onReportLink(url: string) {
+  scanBusy.value = true
+  scanStatus.value = 'Fetching and reading the report…'
+  try {
+    const r = await attachReportFromLink(props.jobId, url)
+    const bits = [r.duplicate ? 'already attached' : 'report attached', r.faultCodesCreated ? `${r.faultCodesCreated} fault code${r.faultCodesCreated === 1 ? '' : 's'} recorded` : '', r.vinFilled ? 'VIN added to the vehicle' : '', r.mileageRecorded ? 'mileage recorded' : ''].filter(Boolean)
+    ToastService.success(bits.join(' · '))
+    if (r.registrationMismatch) ToastService.warning(`The report is for ${r.analysis.vehicle?.vin || r.analysis.registrations.join(', ') || 'another vehicle'} — check it belongs to this job`)
+    await load()
+    insightKey.value++
+    scanOpen.value = false
+  } catch (e: any) {
+    scanStatus.value = e.response?.data?.message ?? 'Could not fetch the report from that link'
+  } finally {
+    scanBusy.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -126,7 +153,13 @@ onMounted(load)
       <h3 class="font-semibold text-slate-800 dark:text-white flex items-center gap-2">
         <Activity class="w-5 h-5 text-brand-500" /> Diagnostics
       </h3>
+      <UiButton size="sm" variant="secondary" data-help="job-ai-insight-open" title="What the newest report says and what it means for this job — opens in a side panel" @click="insightOpen = true">
+        <Sparkles class="w-3.5 h-3.5" /> AI insight
+      </UiButton>
     </div>
+    <GeneralSliderPanel :modelValue="insightOpen" title="AI insight" :subtitle="props.jobNumber ? `${props.jobNumber} — drafted from the report and job records; check before quoting` : 'Drafted from the report and job records; check before quoting'" size="xl" @update:modelValue="(v: boolean) => { insightOpen = v }">
+      <JobInsightCard v-if="insightOpen" :jobId="props.jobId" :hasReport="reports.length > 0" :refreshKey="insightKey" embedded />
+    </GeneralSliderPanel>
 
     <div v-if="loading" class="h-20 animate-pulse bg-slate-100 dark:bg-white/5 rounded-lg" />
 
@@ -185,6 +218,10 @@ onMounted(load)
       <!-- Diagnostic reports -->
       <div class="flex items-center justify-between mb-2 pt-3 border-t border-slate-100 dark:border-dark-border">
         <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400">Diagnostic reports</h4>
+        <div class="flex items-center gap-3">
+        <button v-if="canUpdate" type="button" class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline" title="Scan the scanner's QR, or paste the report link" data-help="job-scan-report" @click="scanStatus = null; scanOpen = true">
+          <QrCode class="w-3.5 h-3.5" /> Scan / paste link
+        </button>
         <label
           v-if="canUpdate"
           :class="['inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 cursor-pointer hover:underline', uploading ? 'opacity-60 pointer-events-none' : '']"
@@ -194,7 +231,9 @@ onMounted(load)
           {{ uploading ? 'Uploading…' : 'Upload report' }}
           <input type="file" accept="application/pdf" class="hidden" @change="onReportPicked" />
         </label>
+        </div>
       </div>
+      <ReportQrScanner :open="scanOpen" :busy="scanBusy" :status="scanStatus" title="Scan or paste the report link" @close="scanOpen = false" @link="onReportLink" />
       <ul v-if="reports.length" class="space-y-1">
         <li v-for="r in reports" :key="r.id">
           <button @click="openReport(r)" class="flex items-center gap-2 text-sm text-brand-600 hover:underline">
@@ -222,6 +261,7 @@ onMounted(load)
           </UiButton>
         </div>
       </div>
+
     </template>
   </div>
 </template>

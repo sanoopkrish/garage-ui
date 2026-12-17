@@ -558,6 +558,7 @@ export async function deleteFaultCode(jobId: string, fcId: string): Promise<void
 }
 
 export interface InboxSuggestion {
+  matchedBy?: 'vin' | 'registration'
   jobId: string
   jobNumber: string
   registration: string
@@ -577,6 +578,59 @@ export interface InboxAnalysis {
   customerExplanation?: string
   faultCodeDetails?: { code: string; description: string; status?: string }[]
   vehicle?: { make?: string; model?: string; vin?: string }
+  /** Odometer printed on the report, in miles */
+  odometerMiles?: number | null
+  /** Link flow: the parked temp file and where it came from */
+  s3Key?: string
+  fileName?: string
+  sourceUrl?: string
+}
+
+export interface ReportAttachResult {
+  attachmentId: string
+  faultCodesCreated: number
+  vinFilled: boolean
+  mileageRecorded: boolean
+  duplicate: boolean
+}
+
+/** Scan-the-QR flow: download the report behind the scanner's share link and suggest the jobs it belongs to */
+export async function analyseReportLink(url: string): Promise<InboxAnalysis> {
+  const response = await api.post('/diagnostics/link', { url })
+  return response.data?.data ?? response.data
+}
+
+/** Scan from a job: download, attach, record fault codes, VIN and mileage in one go */
+export async function attachReportFromLink(jobId: string, url: string): Promise<ReportAttachResult & { analysis: InboxAnalysis; registrationMismatch: boolean }> {
+  const response = await api.post(`/diagnostics/link/attach/${jobId}`, { url })
+  return response.data?.data ?? response.data
+}
+
+export interface JobInsightContent {
+  summary: string[]
+  relevanceToJob: string
+  recommendedChecks: string[]
+  suggestedWork: string[]
+  customerExplanation: string
+  confidence: 'low' | 'medium' | 'high'
+}
+export interface JobInsight {
+  id: string
+  jobId: string
+  attachmentId: string | null
+  source: 'report' | 'job'
+  content: JobInsightContent
+  model: string | null
+  tokensUsed: number | null
+  createdAt: string
+}
+export async function getJobInsights(jobId: string): Promise<JobInsight[]> {
+  const response = await api.get(`/jobs/${jobId}/insights`)
+  return response.data?.data ?? response.data
+}
+export async function generateJobInsight(jobId: string, source: 'report' | 'job', attachmentId?: string): Promise<JobInsight> {
+  const response = await api.post(`/jobs/${jobId}/insights`, { source, attachmentId })
+  return response.data?.data ?? response.data
 }
 
 export async function analyseDiagnosticReport(s3Key: string): Promise<InboxAnalysis> {
@@ -588,14 +642,15 @@ export async function confirmDiagnosticReport(
   s3Key: string,
   jobId: string,
   faultCodes?: string[],
-  ai?: { summary?: string; faultCodeDescriptions?: Record<string, string>; vin?: string },
-): Promise<{ attachmentId: string; faultCodesCreated: number; vinFilled: boolean }> {
+  ai?: { summary?: string; faultCodeDescriptions?: Record<string, string>; vin?: string; mileage?: number },
+): Promise<ReportAttachResult> {
   const response = await api.post('/diagnostics/inbox/confirm', {
     s3Key,
     jobId,
     faultCodes,
     summary: ai?.summary,
     vin: ai?.vin,
+    mileage: ai?.mileage,
     faultCodeDescriptions: ai?.faultCodeDescriptions,
   })
   return response.data?.data ?? response.data
